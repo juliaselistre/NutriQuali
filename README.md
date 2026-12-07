@@ -10,6 +10,8 @@ Sistema web de gestão nutricional clínica, pensado para uso individual por uma
 
 ## Configuração
 
+Consulte o guia detalhado [`supabase/SETUP.md`](supabase/SETUP.md) para executar o SQL, criar o usuário e configurar as variáveis na hospedagem.
+
 1. Crie um projeto no Supabase.
 2. No SQL Editor do Supabase, revise e execute o arquivo `supabase/schema.sql`.
 3. Em Authentication > Users, crie o usuário individual da nutricionista. O formulário de cadastro público não é habilitado.
