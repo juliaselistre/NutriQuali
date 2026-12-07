@@ -74,3 +74,33 @@ create index if not exists consultations_patient_date_idx on public.consultation
 create index if not exists assessments_patient_date_idx on public.body_assessments(patient_id,measured_at desc);
 create index if not exists exams_patient_date_idx on public.exams(patient_id,exam_date desc);
 create index if not exists meal_plans_patient_idx on public.meal_plans(patient_id,created_at desc);
+
+-- Atualização automática dos campos updated_at.
+create or replace function public.set_updated_at()
+returns trigger
+language plpgsql
+set search_path = public
+as $$
+begin
+  new.updated_at = now();
+  return new;
+end;
+$$;
+
+drop trigger if exists patients_set_updated_at on public.patients;
+create trigger patients_set_updated_at
+before update on public.patients
+for each row execute function public.set_updated_at();
+
+drop trigger if exists meal_plans_set_updated_at on public.meal_plans;
+create trigger meal_plans_set_updated_at
+before update on public.meal_plans
+for each row execute function public.set_updated_at();
+
+-- Privilégios mínimos para a aplicação autenticada.
+grant usage on schema public to authenticated;
+grant select, insert, update, delete on public.patients to authenticated;
+grant select, insert, update, delete on public.consultations to authenticated;
+grant select, insert, update, delete on public.body_assessments to authenticated;
+grant select, insert, update, delete on public.exams to authenticated;
+grant select, insert, update, delete on public.meal_plans to authenticated;
