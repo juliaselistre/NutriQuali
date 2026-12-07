@@ -4,9 +4,21 @@ Sistema web de gestão nutricional clínica, pensado para uso individual por uma
 
 ## Estado atual
 
-**Versão 0.1 — fundação visual e técnica.** Inclui interface responsiva inicial, navegação entre módulos, calculadora de apoio (Mifflin-St Jeor, GET estimado, IMC e distribuição ilustrativa de macros) e esquema SQL inicial com isolamento por usuário via Row Level Security (RLS).
+**Versão 0.2 — primeiro fluxo funcional implementado no código.** Inclui tela de login com Supabase Auth, sessão persistente, listagem e cadastro de pacientes, busca por nome, campos de contato/objetivos/alergias/restrições/observações, isolamento de registros por usuário com RLS e calculadora nutricional de apoio.
 
-Ainda não é um sistema clínico pronto para produção: cadastro, prontuário, anexos, TACO, relatórios, autenticação e persistência precisam ser implementados e testados. Não inserir dados reais de pacientes nesta versão.
+**Atenção:** o código foi enviado ao GitHub, mas ainda depende de configuração do projeto Supabase, variáveis de ambiente e testes de execução. Não inserir dados reais de pacientes até concluir essa configuração e validar a segurança.
+
+## Configuração
+
+1. Crie um projeto no Supabase.
+2. No SQL Editor do Supabase, revise e execute o arquivo `supabase/schema.sql`.
+3. Em Authentication > Users, crie o usuário individual da nutricionista. O formulário de cadastro público não é habilitado.
+4. Em Project Settings > API, copie a Project URL e a chave anon/public.
+5. Configure no ambiente de execução:
+   - `VITE_SUPABASE_URL`
+   - `VITE_SUPABASE_ANON_KEY`
+6. Nunca use `service_role` no navegador, no arquivo .env público ou em commits.
+7. Ative MFA quando disponível e revise as políticas RLS antes de qualquer dado clínico.
 
 ## Executar localmente
 
@@ -15,27 +27,18 @@ Requisitos: Node.js 20+ e npm.
 ```bash
 npm install
 cp .env.example .env
+# preencher as duas variáveis do Supabase
 npm run dev
 ```
 
-## Backend seguro
-
-1. Criar um projeto Supabase.
-2. Configurar autenticação individual e MFA quando disponível.
-3. Revisar e executar `supabase/schema.sql` no ambiente correto.
-4. Criar bucket privado para documentos e exames, com políticas RLS e URLs assinadas de curta duração.
-5. Configurar apenas URL e chave anon/public no frontend. Nunca publicar `service_role`.
-6. Testar isolamento entre usuários, backups, recuperação, exclusão e auditoria antes de inserir dados reais.
-
 ## Próximas entregas
 
-- Autenticação e sessão segura.
-- Cadastro e prontuário longitudinal.
-- Anamnese, alergias, restrições e objetivos.
-- Antropometria e gráficos de evolução.
+- Prontuário e anamnese estruturada por consulta.
+- Avaliações antropométricas e gráficos longitudinais.
 - Exames e armazenamento privado de anexos.
-- Planejamento alimentar e integração licenciada/atribuída da TACO.
+- Planejamento alimentar, composição nutricional e integração licenciada/atribuída da TACO.
 - Exportação de plano alimentar e relatórios em PDF.
+- Testes automatizados, acessibilidade e revisão de segurança.
 
 ## Segurança e LGPD
 
