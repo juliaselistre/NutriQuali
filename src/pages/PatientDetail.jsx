@@ -1,15 +1,17 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, ClipboardPlus, Copy, FileDown, FileText, Pencil, Plus, Ruler, Trash2, Utensils } from 'lucide-react';
 import { useStore, ofPatient } from '../lib/store';
 import { Avatar, Confirm, Empty, Field, FormModal, Group, LineChart, NumInput, Tag } from '../components/ui';
 import { PatientForm } from './Patients';
-import ConsultationForm, { ANAMNESIS } from '../components/ConsultationForm';
+import ConsultationForm from '../components/ConsultationForm';
+import Attend from './Attend';
+import { answers } from '../lib/anamnesis';
 import Calculator from './Calculator';
 import PlanEditor, { newPlan } from './PlanEditor';
 import { ageFrom, byDate, fmtDate, fmtTime, isoDate, num, parseNum, SEX, toDate, toInput } from '../lib/format';
 import { bodyFatFromSkinfolds, calculateBmi, classifyBmi, planTotals, SKINFOLDS, waistHipRatio } from '../lib/nutrition';
 import { attention, evaluate, MARKERS, STATUS } from '../lib/exams';
-import { measuresLink } from '../lib/online';
+import { dealsLink, measuresLink } from '../lib/online';
 import { checkFile } from '../lib/db';
 import { patientPlans } from '../lib/plans';
 import { usePdf } from '../lib/usePdf';
@@ -19,15 +21,17 @@ const BY = { patient: 'Medidas informadas pelo paciente', professional: 'Medidas
 const CIRC = { arm: 'Braço', forearm: 'Antebraço', chest: 'Tórax', abdomen: 'Abdome', thigh: 'Coxa', calf: 'Panturrilha', neck: 'Pescoço' };
 
 export default function PatientDetail({ id, tab, go }) {
-  const { data } = useStore(), p = data.patients.find(x => x.id === id), [edit, setEdit] = useState(false);
+  const { data } = useStore(), p = data.patients.find(x => x.id === id), [edit, setEdit] = useState(false), tabs = useRef(null);
+  useEffect(() => { const n = tabs.current, on = n?.querySelector('[aria-current]'); if (on) n.scrollLeft = on.offsetLeft - n.offsetLeft - (n.clientWidth - on.offsetWidth) / 2; }, [tab]);
   if (!p) return <section className="card"><Empty title="Paciente não encontrado"><button className="btn" onClick={() => go('pacientes')}>Ver pacientes</button></Empty></section>;
-  const age = ageFrom(p.birth_date), [base, fresh] = (tab || '').split('-'), t = TABS.some(([k]) => k === base) ? base : 'resumo';
+  const age = ageFrom(p.birth_date), cut = (tab || '').indexOf('-'), base = cut < 0 ? tab : tab.slice(0, cut), fresh = cut < 0 ? '' : tab.slice(cut + 1), t = TABS.some(([k]) => k === base) ? base : 'resumo';
+  if (base === 'atender') return <Attend p={p} consultId={fresh} go={go} key={id + fresh} />;
   const View = { resumo: Summary, consultas: Consultations, medidas: Measures, exames: Exams, calculos: Calcs, planos: Plans, documentos: Documents }[t];
   return <>
     <button className="back" onClick={() => go('pacientes')}><ArrowLeft size={18} />Pacientes</button>
     <header className="patient-head"><Avatar name={p.full_name} /><div className="grow"><h1>{p.full_name}</h1><p>{[age != null && `${age} anos`, SEX[p.sex], !p.active && 'Inativo'].filter(Boolean).join(' · ')}</p></div><button className="btn ghost" onClick={() => setEdit(true)} aria-label="Editar cadastro"><Pencil size={17} /><span className="only-wide">Editar cadastro</span></button></header>
     {p.allergies && <p className="alert allergy"><b>Alergia:</b> {p.allergies}</p>}
-    <nav className="tabs" aria-label="Prontuário">{TABS.map(([k, l]) => <button key={k} aria-current={k === t ? 'page' : undefined} onClick={e => { go('pacientes', id, k); e.currentTarget.scrollIntoView({ inline: 'center', block: 'nearest' }); }}>{l}</button>)}</nav>
+    <nav ref={tabs} className="tabs" aria-label="Prontuário">{TABS.map(([k, l]) => <button key={k} aria-current={k === t ? 'page' : undefined} onClick={() => go('pacientes', id, k)}>{l}</button>)}</nav>
     <View p={p} go={go} startNew={fresh === 'novo'} key={id + t} />{edit && <PatientForm patient={p} onClose={() => setEdit(false)} />}
   </>;
 }
@@ -52,7 +56,7 @@ function Summary({ p, go }) {
   const as = useSorted('body_assessments', p, 'measured_at'), cs = useSorted('consultations', p, 'occurred_at'), last = as.at(-1), w = as.filter(a => a.weight_kg);
   const bmi = last && calculateBmi(last.weight_kg, last.height_cm), cls = classifyBmi(bmi, ageFrom(p.birth_date)), next = cs.find(c => c.status === 'scheduled' && isoDate(toDate(c.occurred_at)) >= isoDate()), prev = cs.filter(c => c.status === 'done').at(-1);
   const contact = [['Telefone', p.phone], ['E-mail', p.email], ['Nascimento', p.birth_date && fmtDate(p.birth_date)], ['Objetivo', p.goals], ['Restrições', p.restrictions], ['Observações', p.notes], ['Consentimento LGPD', p.consent_at ? `Assinado em ${fmtDate(p.consent_at)}` : 'Não registrado']].filter(r => r[1]);
-  const act = k => go('pacientes', p.id, `${k}-novo`);
+  const act = k => go('pacientes', p.id, k === 'consultas' ? 'atender-novo' : `${k}-novo`);
   return <>
     <div className="quick"><button className="btn" onClick={() => act('consultas')}><ClipboardPlus size={20} />Nova consulta</button><button className="btn" onClick={() => act('medidas')}><Ruler size={20} />Novas medidas</button><button className="btn" onClick={() => act('planos')}><Utensils size={20} />Novo cardápio</button></div>
     <PlanLinks p={p} go={go} />
@@ -66,13 +70,17 @@ function Summary({ p, go }) {
   </>;
 }
 
-function Consultations({ p, startNew }) {
-  const { remove, say } = useStore(), list = useSorted('consultations', p, 'occurred_at').filter(c => c.status !== 'canceled').reverse(), [form, setForm] = useState(startNew ? { mode: 'record' } : null), [del, setDel] = useState(null);
-  return <><div className="page-head sub"><h2>Consultas e anamnese</h2><button className="btn ghost" onClick={() => setForm({ mode: 'schedule' })}>Agendar</button><button className="btn" onClick={() => setForm({ mode: 'record' })}><Plus size={18} />Registrar</button></div>
-    {list.length ? list.map(c => <article className="card visit" key={c.id}><header><div className="grow"><h3>{fmtDate(c.occurred_at)}</h3><small>{fmtTime(c.occurred_at)} · {c.kind || 'Consulta'}</small></div>{c.status === 'scheduled' && <Tag tone="warn">Agendada</Tag>}<button className="btn small ghost" onClick={() => setForm({ mode: 'record', c: c.status === 'scheduled' && toDate(c.occurred_at) > new Date() ? { ...c, occurred_at: new Date().toISOString() } : c })}>{c.status === 'scheduled' ? 'Atender' : 'Editar'}</button><button className="icon-btn" aria-label="Excluir consulta" onClick={() => setDel(c)}><Trash2 size={17} /></button></header>
-      {ANAMNESIS.some(([k]) => c.anamnesis?.[k]) && <dl className="info">{ANAMNESIS.filter(([k]) => c.anamnesis?.[k]).map(([k, l]) => <div key={k}><dt>{l}</dt><dd className="pre">{c.anamnesis[k]}</dd></div>)}</dl>}{c.clinical_notes && <p className="note pre">{c.clinical_notes}</p>}</article>)
-      : <section className="card"><Empty title="Nenhuma consulta registrada" text="Registre a primeira para iniciar a anamnese." /></section>}
-    {form && <ConsultationForm patientId={p.id} consultation={form.c} mode={form.mode} onClose={() => setForm(null)} />}
+function Consultations({ p, go }) {
+  const { remove, say, profile } = useStore(), all = useSorted('consultations', p, 'occurred_at').filter(c => c.status !== 'canceled'), list = [...all].reverse(), [form, setForm] = useState(null), [del, setDel] = useState(null), [pdf, busy] = usePdf();
+  const attend = c => go('pacientes', p.id, `atender-${c ? c.id : 'novo'}`), next = c => all.find(x => x.status === 'scheduled' && x.occurred_at > c.occurred_at && toDate(x.occurred_at) > new Date());
+  return <><div className="page-head sub"><h2>Consultas e anamnese</h2><button className="btn ghost" onClick={() => setForm({})}>Agendar</button><button className="btn" onClick={() => attend()}><Plus size={18} />Nova consulta</button></div>
+    {list.length ? list.map((c, i) => { const deals = c.anamnesis?.agreements || [], kept = c.anamnesis?.kept || [], qa = answers(c), wa = deals.length > 0 && dealsLink(c, next(c), p, profile); return <article className="card visit" key={c.id}><header><div className="grow"><h3>{fmtDate(c.occurred_at)}</h3><small>{fmtTime(c.occurred_at)} · {c.kind || 'Consulta'}</small></div>{c.status === 'scheduled' && <Tag tone="warn">Agendada</Tag>}<button className="btn small ghost" onClick={() => attend(c)}>{c.status === 'scheduled' ? 'Atender' : 'Editar'}</button><button className="icon-btn" aria-label="Excluir consulta" onClick={() => setDel(c)}><Trash2 size={17} /></button></header>
+      {c.clinical_notes && <div><small>Conduta</small><p className="pre">{c.clinical_notes}</p></div>}
+      {deals.length > 0 && <div><small>Combinados</small><ul className="dots">{deals.map(d => <li key={d}>{d}</li>)}</ul><div className="acts">{wa && <a className="btn small ghost" href={wa} target="_blank" rel="noopener noreferrer">Enviar no WhatsApp</a>}<button className="btn small ghost" disabled={busy} onClick={() => pdf('guidancePdf', { patient: p, title: 'Combinados da consulta', text: `Consulta de ${fmtDate(c.occurred_at)}\n\n${deals.map(d => `•  ${d}`).join('\n')}` }, 'combinados')}><FileDown size={16} />PDF</button></div></div>}
+      {kept.length > 0 && <div><small>Cumpriu do combinado anterior</small><ul className="dots">{kept.map(d => <li key={d}>{d}</li>)}</ul></div>}
+      {qa.length > 0 && <details className="more" open={i === 0 || undefined}><summary>Anamnese ({qa.length} {qa.length === 1 ? 'resposta' : 'respostas'})</summary><dl className="info">{qa.map(([k, l, v]) => <div key={k}><dt>{l}</dt><dd className="pre">{v}</dd></div>)}</dl></details>}</article>; })
+      : <section className="card"><Empty title="Nenhuma consulta registrada" text="A primeira consulta traz a anamnese completa. Os retornos são mais curtos." /></section>}
+    {form && <ConsultationForm patientId={p.id} consultation={form.c} onClose={() => setForm(null)} />}
     {del && <Confirm title="Excluir esta consulta?" text={`O registro de ${fmtDate(del.occurred_at)} sai do prontuário e não dá para desfazer.`} action="Excluir consulta" onClose={() => setDel(null)} onConfirm={async () => { await remove('consultations', del.id); say('Consulta excluída'); }} />}</>;
 }
 

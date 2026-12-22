@@ -3,7 +3,6 @@ import { ChevronRight, Video } from 'lucide-react';
 import { useStore, ofPatient } from '../lib/store';
 import { Bars, Empty, Avatar, Spark } from '../components/ui';
 import { Food, Pattern } from '../components/Foods';
-import ConsultationForm from '../components/ConsultationForm';
 import { missingText, patientPlans } from '../lib/plans';
 import { safeLink } from '../lib/online';
 import { byDate, fmtDate, fmtTime, isoDate, num, toDate } from '../lib/format';
@@ -20,7 +19,7 @@ function daysToBirthday(birth, now) {
 }
 
 export default function Dashboard({ go }) {
-  const { data, profile } = useStore(), [attend, setAttend] = useState(null), [allCare, setAllCare] = useState(false), now = new Date(), today = isoDate(now), month = today.slice(0, 7);
+  const { data, profile } = useStore(), [allCare, setAllCare] = useState(false), now = new Date(), today = isoDate(now), month = today.slice(0, 7);
   const patient = id => data.patients.find(p => p.id === id), name = id => patient(id)?.full_name || '', day = c => isoDate(toDate(c.occurred_at));
   const active = data.patients.filter(p => p.active), done = data.consultations.filter(c => c.status === 'done');
   const sched = data.consultations.filter(c => c.status === 'scheduled').sort(byDate('occurred_at'));
@@ -31,7 +30,7 @@ export default function Dashboard({ go }) {
   const months = Array.from({ length: 6 }, (_, i) => { const d = new Date(now.getFullYear(), now.getMonth() - 5 + i, 1), k = isoDate(d).slice(0, 7); return { label: d.toLocaleDateString('pt-BR', { month: 'short' }).replace('.', ''), value: done.filter(c => day(c).startsWith(k)).length }; });
   const limit = isoDate(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 60));
   const care = [
-    ...late.map(c => ({ key: c.id, food: 'cenoura', title: name(c.patient_id), text: `Consulta de ${fmtDate(c.occurred_at).slice(0, 5)} sem registro`, on: () => setAttend(c) })),
+    ...late.map(c => ({ key: c.id, food: 'cenoura', title: name(c.patient_id), text: `Consulta de ${fmtDate(c.occurred_at).slice(0, 5)} sem registro`, on: () => go('pacientes', c.patient_id, `atender-${c.id}`) })),
     ...active.filter(p => p.birth_date && daysToBirthday(p.birth_date, now) <= 7).map(p => { const n = daysToBirthday(p.birth_date, now); return { key: `b${p.id}`, food: 'cereja', title: p.full_name, text: n === 0 ? 'Faz aniversário hoje' : n === 1 ? 'Faz aniversário amanhã' : `Faz aniversário em ${n} dias`, on: () => go('pacientes', p.id) }; }),
     ...data.meal_plans.filter(m => m.status === 'active' && m.end_date && m.end_date <= isoDate(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 7)) && patient(m.patient_id)?.active).map(m => ({ key: m.id, food: 'brocolis', title: name(m.patient_id), text: m.end_date < today ? 'Plano alimentar vencido' : `Plano alimentar termina em ${fmtDate(m.end_date).slice(0, 5)}`, on: () => go('pacientes', m.patient_id, 'planos') })),
     ...active.map(p => ({ p, text: missingText(patientPlans(data, p.id)) })).filter(x => x.text).map(({ p, text }) => ({ key: `v${p.id}`, food: 'maca', title: p.full_name, text, on: () => go('pacientes', p.id) })),
@@ -45,7 +44,7 @@ export default function Dashboard({ go }) {
       <div className="hero-text"><p className="date">{now.toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' })}</p><h1>{hello}{who ? `, ${who}` : ''}</h1>
         <p>{todays.length ? `${plural(todays.length, 'consulta', 'consultas')} hoje` : 'Sem consultas hoje'}{care.length ? ` e ${plural(care.length, 'lembrete', 'lembretes')}` : ''}.</p></div>
       <button className="me" aria-label="Ajustes" onClick={() => go('ajustes')}><Avatar name={profile.full_name || 'N'} /></button>
-      {first && <article className="next"><span>{label(first)} · {first.kind || 'Consulta'}</span><strong>{fmtTime(first.occurred_at)}</strong><b>{name(first.patient_id)}</b><div className="next-acts">{safeLink(first.meeting_url) && <a className="btn call" href={safeLink(first.meeting_url)} target="_blank" rel="noopener noreferrer"><Video size={18} />Entrar na chamada</a>}<button className={`btn${safeLink(first.meeting_url) ? ' ghost' : ''}`} onClick={() => setAttend({ ...first, occurred_at: toDate(first.occurred_at) > now ? now.toISOString() : first.occurred_at })}>Atender</button><button className="btn ghost" onClick={() => go('pacientes', first.patient_id)}>Ver ficha</button></div></article>}
+      {first && <article className="next"><span>{label(first)} · {first.kind || 'Consulta'}</span><strong>{fmtTime(first.occurred_at)}</strong><b>{name(first.patient_id)}</b><div className="next-acts">{safeLink(first.meeting_url) && <a className="btn call" href={safeLink(first.meeting_url)} target="_blank" rel="noopener noreferrer"><Video size={18} />Entrar na chamada</a>}<button className={`btn${safeLink(first.meeting_url) ? ' ghost' : ''}`} onClick={() => go('pacientes', first.patient_id, `atender-${first.id}`)}>Atender</button><button className="btn ghost" onClick={() => go('pacientes', first.patient_id)}>Ver ficha</button></div></article>}
     </section>
 
     <nav className="tiles" aria-label="Atalhos">{[['Novo paciente', 'morango', 'pacientes', 'novo'], ['Agendar', 'limao', 'agenda', 'novo'], ['Calcular', 'maca', 'calculadora', null], ['Alimentos', 'abacate', 'alimentos', null]].map(([l, f, page, tab]) => <button key={l} onClick={() => go(page, null, tab)}><Food name={f} size={38} /><span>{l}</span></button>)}</nav>
@@ -58,6 +57,5 @@ export default function Dashboard({ go }) {
       <section className="card"><h2>Evolução de peso</h2>{evo.length ? <ul className="rows">{evo.map(({ p, from, to, diff, values }) => <li key={p.id}><button onClick={() => go('pacientes', p.id, 'medidas')}><Avatar name={p.full_name} /><span className="grow"><b>{p.full_name}</b><small>{num(from.weight_kg)} kg para {num(to.weight_kg)} kg</small></span><Spark values={values} /><strong>{diff > 0 ? '+' : ''}{num(diff)} kg</strong></button></li>)}</ul> : <Empty title="Sem comparação ainda" text="Aparece quando um paciente tem duas avaliações." />}</section>
       <section className="card"><h2>Pacientes e consultas</h2><dl className="counts"><div><dd>{active.length}</dd><dt>pacientes ativos</dt></div><div><dd>{data.patients.length}</dd><dt>cadastrados</dt></div><div><dd>{done.filter(c => day(c).startsWith(month)).length}</dd><dt>consultas no mês</dt></div></dl><Bars data={months} label="Consultas realizadas por mês" /><p className="hint">Consultas realizadas nos últimos 6 meses</p></section>
     </div></details>}
-    {attend && <ConsultationForm consultation={attend} mode="record" onClose={() => setAttend(null)} />}
   </>;
 }

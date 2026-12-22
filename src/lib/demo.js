@@ -27,9 +27,9 @@ export function demoTables() {
       P('p6', 'Otávio Exemplo Reis', '1984-02-09', 'male', 'Acompanhamento concluído', { active: false }),
     ],
     consultations: [
-      C('c1', 'p1', at(-96, 9), 'done', 'Primeira consulta', { complaint: 'Cansaço no fim da tarde', habits: 'Pula o café da manhã 3 vezes por semana', water: '1 litro', sleep: '6 horas', activity: 'Caminhada 2x por semana', bowel: 'Regular' }, 'Combinado incluir café da manhã e fracionar refeições.'),
+      C('c1', 'p1', at(-96, 9), 'done', 'Primeira consulta', { complaint: 'Cansaço no fim da tarde', habits: 'Pula o café da manhã 3 vezes por semana', water: 'Menos de 1 litro', sleep: '6 a 7 horas', activity: '1 a 2 vezes por semana', bowel: 'Todo dia' }, 'Combinado incluir café da manhã e fracionar refeições.'),
       C('c2', 'p1', at(-64, 9), 'done', 'Retorno', { water: '1,5 litro', activity: 'Caminhada 3x por semana' }, 'Boa adesão. Relata mais disposição pela manhã.'),
-      C('c3', 'p1', at(-32, 9), 'done', 'Retorno', { water: '2 litros' }, 'Ajustado o jantar.'),
+      C('c3', 'p1', at(-32, 9), 'done', 'Retorno', { water: '1 a 2 litros', adherence: 'Mais ou menos', agreements: ['Tomar café da manhã todos os dias', 'Levar uma fruta para o trabalho'] }, 'Ajustado o jantar.'),
       C('c4', 'p2', at(-40, 14), 'done', 'Primeira consulta', { habits: 'Come fora no almoço', activity: 'Musculação 5x por semana' }, ''),
       C('c5', 'p3', at(-20, 10, 30), 'done', 'Primeira consulta', {}, 'Trazer exames no retorno.'),
       C('c6', 'p4', at(-118, 16), 'done', 'Primeira consulta', {}, ''),

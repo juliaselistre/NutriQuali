@@ -19,6 +19,13 @@ export function measuresLink(patient, profile) {
   return `https://wa.me/${n}?text=${encodeURIComponent(text)}`;
 }
 
+// Leva só os combinados e o próximo horário; nunca a conduta nem a anamnese.
+export function dealsLink(consultation, next, patient, profile) {
+  const n = whatsNumber(patient?.phone), deals = consultation.anamnesis?.agreements || []; if (!n || !deals.length) return null;
+  const text = `Olá, ${patient.full_name.trim().split(/\s+/)[0]}! Estes são os combinados da nossa consulta de ${fmtDate(consultation.occurred_at)}:\n\n${deals.map(d => `• ${d}`).join('\n')}${next ? `\n\nPróxima consulta: ${fmtDate(next.occurred_at)}, às ${fmtTime(next.occurred_at)}.` : ''}${profile.full_name ? `\n\n${profile.full_name}` : ''}`;
+  return `https://wa.me/${n}?text=${encodeURIComponent(text)}`;
+}
+
 export function inviteLink(consultation, patient, profile) {
   const n = whatsNumber(patient?.phone); if (!n) return null;
   const link = safeLink(consultation.meeting_url), first = patient.full_name.trim().split(/\s+/)[0];

@@ -32,7 +32,7 @@ function Shell({ email, onLogin }) {
       setR(parse());
     };
     addEventListener('hashchange', h); return () => removeEventListener('hashchange', h); }, []);
-  useEffect(() => { scrollTo(0, 0); }, [r.page, r.id]);
+  useEffect(() => { scrollTo(0, 0); }, [r.page, r.id, r.tab?.startsWith('atender')]);
   const view = () => {
     if (error) return <section className="card empty"><b>Não carregou</b><p>{error}</p><button className="btn" onClick={load}>Tentar de novo</button></section>;
     if (!data) return <p className="loading" role="status">Carregando seus registros…</p>;
@@ -42,7 +42,7 @@ function Shell({ email, onLogin }) {
   };
   return <div className="shell"><aside><Brand /><nav aria-label="Principal">{NAV.map(([k, l, I]) => <button key={k} aria-current={r.page === k ? 'page' : undefined} onClick={() => go(k)}><I size={21} /><span>{l}</span></button>)}</nav></aside>
     <main>{isDemo && <p className="demo">Versão de teste: salva só neste aparelho</p>}<div key={r.page} className="view">{view()}</div></main>
-    {pending && <Confirm title="Sair sem salvar?" text="As mudanças deste plano ainda não foram salvas." action="Sair sem salvar" onClose={() => setPending(null)} onConfirm={async () => { guard.dirty = false; go(...pending); }} />}
+    {pending && <Confirm title="Sair sem salvar?" text="O que você preencheu nesta tela ainda não foi salvo." action="Sair sem salvar" onClose={() => setPending(null)} onConfirm={async () => { guard.dirty = false; go(...pending); }} />}
     <div className="toast-area" role="status" aria-live="polite">{toast && <div className="toast">{toast}</div>}</div></div>;
 }
 
