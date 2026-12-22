@@ -60,7 +60,7 @@ function Auth({ recovery, onDone }) {
     } catch (err) { console.error(err); setMsg('Sem conexão com o servidor. Confira a internet.'); }
     setBusy(false);
   }
-  return <div className="auth"><div className="auth-art"><Pattern /><Brand /><h1>O consultório inteiro em um só lugar.</h1></div><form onSubmit={submit} noValidate={isDemo}><h2>{{ login: 'Entrar', forgot: 'Recuperar acesso', new: 'Criar nova senha' }[mode]}</h2>
+  return <div className="auth"><div className="auth-art"><Pattern /><Brand /><h1>Seus pacientes em um só lugar.</h1></div><form onSubmit={submit} noValidate={isDemo}><h2>{{ login: 'Entrar', forgot: 'Recuperar acesso', new: 'Criar nova senha' }[mode]}</h2>
     {mode !== 'new' && <Field label="E-mail"><input type="email" required autoComplete="username" value={email} onChange={e => setEmail(e.target.value)} /></Field>}
     {mode !== 'forgot' && <Field label={mode === 'new' ? 'Nova senha' : 'Senha'}><input type="password" required autoComplete={mode === 'new' ? 'new-password' : 'current-password'} value={pw} onChange={e => setPw(e.target.value)} /></Field>}
     {isDemo && mode === 'login' && <p className="hint">Na versão de teste, é só tocar em Entrar.</p>}{msg && <p className="alert" role="alert">{msg}</p>}<button className="btn wide-btn" disabled={busy}>{busy ? 'Aguarde…' : { login: 'Entrar', forgot: 'Enviar link', new: 'Salvar senha' }[mode]}</button>

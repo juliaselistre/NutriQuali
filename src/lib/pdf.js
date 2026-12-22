@@ -49,7 +49,7 @@ function table(s, head, body, opt = {}) {
 }
 function finish(s, profile, note) {
   const { doc } = s, n = doc.getNumberOfPages();
-  const contact = [profile.phone, profile.email, profile.address].filter(Boolean).join('  |  ');
+  const contact = [profile.phone, profile.email].filter(Boolean).join('  |  ');
   for (let i = 1; i <= n; i++) {
     doc.setPage(i); doc.setDrawColor(234, 223, 217).setLineWidth(.2).line(M, 283, W - M, 283);
     doc.setFont('helvetica', 'normal').setFontSize(8).setTextColor(...MUTED);

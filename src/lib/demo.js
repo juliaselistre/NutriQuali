@@ -17,7 +17,7 @@ export function demoTables() {
   const A = (id, patient_id, off, weight_kg, height_cm, w, h, folds, muscle) => ({ id, patient_id, measured_at: day(off), weight_kg, height_cm, waist_cm: w, hip_cm: h, circumferences: { arm: 30, thigh: 56 }, skinfolds: folds || {}, body_fat_pct: folds ? { a1: 34.2, a2: 32.9, a3: 31.5, a4: 30.1 }[id] ?? null : null, body_fat_method: folds ? 'Bioimpedância' : null, muscle_mass_kg: muscle ?? null, notes: '' });
   const C = (id, patient_id, occurred_at, status, kind, anamnesis = {}, clinical_notes = '') => ({ id, patient_id, occurred_at, status, kind, anamnesis, clinical_notes });
   return {
-    profile: { full_name: 'Nutricionista Exemplo', crn: '', phone: '', email: '', address: '' },
+    profile: { full_name: 'Nutricionista Exemplo', crn: '', phone: '', email: '' },
     patients: [
       P('p1', 'Marina Exemplo Duarte', '1988-04-12', 'female', 'Reduzir gordura corporal e ganhar disposição', { allergies: 'Camarão', restrictions: 'Baixa lactose' }),
       P('p2', 'Rafael Exemplo Nunes', '1995-09-30', 'male', 'Ganho de massa muscular'),

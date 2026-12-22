@@ -104,3 +104,4 @@ aside:not(.card){background:#fff;border-top:1px solid var(--line)}aside nav{grid
 .upload{background:var(--soft);border-radius:14px;padding:14px;display:grid;gap:10px}.readmsg{font-size:.93rem;border-radius:10px;padding:9px 12px;background:#fff}.readmsg.good{background:#edf1e6}.readmsg.warn{background:#fbf4e4}
 .exam-item{display:grid;gap:8px;border-bottom:1px solid var(--line);padding-bottom:14px}.exam-item .exam-row{border:0;padding:0}.verdict{display:flex;gap:9px;align-items:baseline}.verdict .tag{flex:none}.refline{display:block}
 .attention .list li{flex-wrap:nowrap;align-items:flex-start}.attention .list li:first-child{padding-top:2px}.attention .list b{font-weight:600}.attention .tag{flex:none}
+.tag{white-space:nowrap}.hero .date{white-space:normal}
