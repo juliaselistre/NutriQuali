@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { ChevronRight } from 'lucide-react';
 import { useStore, ofPatient } from '../lib/store';
 import { Bars, Empty, Avatar, Spark } from '../components/ui';
-import { Food } from '../components/Foods';
+import { Food, Pattern } from '../components/Foods';
 import ConsultationForm from '../components/ConsultationForm';
 import { byDate, fmtDate, fmtTime, isoDate, num, toDate } from '../lib/format';
 
@@ -38,7 +38,7 @@ export default function Dashboard({ go }) {
   const h = now.getHours(), hello = h >= 5 && h < 12 ? 'Bom dia' : h >= 12 && h < 18 ? 'Boa tarde' : 'Boa noite', who = profile.full_name?.split(' ')[0];
 
   return <>
-    <section className="hero">
+    <section className="hero"><Pattern scale={.85} />
       <div className="hero-text"><p className="date">{now.toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' })}</p><h1>{hello}{who ? `, ${who}` : ''}</h1>
         <p>{todays.length ? `${plural(todays.length, 'consulta', 'consultas')} hoje` : 'Sem consultas hoje'}{care.length ? ` e ${plural(care.length, 'lembrete', 'lembretes')}` : ''}.</p></div>
       <button className="me" aria-label="Ajustes" onClick={() => go('ajustes')}><Avatar name={profile.full_name || 'N'} /></button>
