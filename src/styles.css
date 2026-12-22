@@ -105,3 +105,5 @@ aside:not(.card){background:#fff;border-top:1px solid var(--line)}aside nav{grid
 .exam-item{display:grid;gap:8px;border-bottom:1px solid var(--line);padding-bottom:14px}.exam-item .exam-row{border:0;padding:0}.verdict{display:flex;gap:9px;align-items:baseline}.verdict .tag{flex:none}.refline{display:block}
 .attention .list li{flex-wrap:nowrap;align-items:flex-start}.attention .list li:first-child{padding-top:2px}.attention .list b{font-weight:600}.attention .tag{flex:none}
 .tag{white-space:nowrap}.hero .date{white-space:normal}
+a.btn{text-decoration:none}.next-acts{flex-wrap:wrap}.next-acts .call{flex:1 0 100%}
+.mini{display:flex;margin-right:-8px}.day .acts{flex:1 0 100%}@media(min-width:960px){.day .acts{flex:0 0 auto;order:3}.mini{order:4}}

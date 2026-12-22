@@ -170,3 +170,8 @@ drop policy if exists nutri_exams_files_insert on storage.objects;
 create policy nutri_exams_files_insert on storage.objects for insert to authenticated with check (bucket_id = 'nutri-exams' and (storage.foldername(name))[1] = (select auth.uid())::text);
 drop policy if exists nutri_exams_files_delete on storage.objects;
 create policy nutri_exams_files_delete on storage.objects for delete to authenticated using (bucket_id = 'nutri-exams' and (storage.foldername(name))[1] = (select auth.uid())::text);
+
+-- Atendimento on-line: link da videochamada e origem das medidas.
+alter table public.nutri_consultations add column if not exists meeting_url text;
+alter table public.nutri_professional_profiles add column if not exists meeting_url text;
+alter table public.nutri_body_assessments add column if not exists measured_by text;

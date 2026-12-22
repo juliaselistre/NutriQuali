@@ -1,0 +1,21 @@
+import { fmtDate, fmtTime } from './format';
+
+// Só aceita endereço https; devolve null se não for um link válido.
+export function safeLink(text) {
+  const t = (text || '').trim(); if (!t) return '';
+  try { const u = new URL(/^[a-z][a-z0-9+.-]*:/i.test(t) ? t : `https://${t}`); return u.protocol === 'https:' && u.hostname.includes('.') && !/\s/.test(t) ? u.href : null; } catch { return null; }
+}
+
+// Telefone brasileiro com DDD (10 ou 11 dígitos), com ou sem o 55.
+export function whatsNumber(phone) {
+  const d = (phone || '').replace(/\D/g, '').replace(/^0+/, '');
+  if (/^55\d{10,11}$/.test(d)) return d;
+  return /^[1-9]\d{9,10}$/.test(d) ? `55${d}` : null;
+}
+
+export function inviteLink(consultation, patient, profile) {
+  const n = whatsNumber(patient?.phone); if (!n) return null;
+  const link = safeLink(consultation.meeting_url), first = patient.full_name.trim().split(/\s+/)[0];
+  const text = `Olá, ${first}! Sua consulta on-line${profile.full_name ? ` com ${profile.full_name}` : ''} está marcada para ${fmtDate(consultation.occurred_at)}, às ${fmtTime(consultation.occurred_at)}.${link ? `\n\nLink da videochamada: ${link}` : ''}`;
+  return `https://wa.me/${n}?text=${encodeURIComponent(text)}`;
+}

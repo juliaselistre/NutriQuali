@@ -1,10 +1,11 @@
 import { useState } from 'react';
-import { ChevronRight } from 'lucide-react';
+import { ChevronRight, Video } from 'lucide-react';
 import { useStore, ofPatient } from '../lib/store';
 import { Bars, Empty, Avatar, Spark } from '../components/ui';
 import { Food, Pattern } from '../components/Foods';
 import ConsultationForm from '../components/ConsultationForm';
 import { missingText, patientPlans } from '../lib/plans';
+import { safeLink } from '../lib/online';
 import { byDate, fmtDate, fmtTime, isoDate, num, toDate } from '../lib/format';
 
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
@@ -44,7 +45,7 @@ export default function Dashboard({ go }) {
       <div className="hero-text"><p className="date">{now.toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' })}</p><h1>{hello}{who ? `, ${who}` : ''}</h1>
         <p>{todays.length ? `${plural(todays.length, 'consulta', 'consultas')} hoje` : 'Sem consultas hoje'}{care.length ? ` e ${plural(care.length, 'lembrete', 'lembretes')}` : ''}.</p></div>
       <button className="me" aria-label="Ajustes" onClick={() => go('ajustes')}><Avatar name={profile.full_name || 'N'} /></button>
-      {first && <article className="next"><span>{label(first)} · {first.kind || 'Consulta'}</span><strong>{fmtTime(first.occurred_at)}</strong><b>{name(first.patient_id)}</b><div className="next-acts"><button className="btn" onClick={() => setAttend({ ...first, occurred_at: toDate(first.occurred_at) > now ? now.toISOString() : first.occurred_at })}>Atender</button><button className="btn ghost" onClick={() => go('pacientes', first.patient_id)}>Ver ficha</button></div></article>}
+      {first && <article className="next"><span>{label(first)} · {first.kind || 'Consulta'}</span><strong>{fmtTime(first.occurred_at)}</strong><b>{name(first.patient_id)}</b><div className="next-acts">{safeLink(first.meeting_url) && <a className="btn call" href={safeLink(first.meeting_url)} target="_blank" rel="noopener noreferrer"><Video size={18} />Entrar na chamada</a>}<button className={`btn${safeLink(first.meeting_url) ? ' ghost' : ''}`} onClick={() => setAttend({ ...first, occurred_at: toDate(first.occurred_at) > now ? now.toISOString() : first.occurred_at })}>Atender</button><button className="btn ghost" onClick={() => go('pacientes', first.patient_id)}>Ver ficha</button></div></article>}
     </section>
 
     <nav className="tiles" aria-label="Atalhos">{[['Novo paciente', 'morango', 'pacientes', 'novo'], ['Agendar', 'limao', 'agenda', 'novo'], ['Calcular', 'maca', 'calculadora', null], ['Alimentos', 'abacate', 'alimentos', null]].map(([l, f, page, tab]) => <button key={l} onClick={() => go(page, null, tab)}><Food name={f} size={38} /><span>{l}</span></button>)}</nav>

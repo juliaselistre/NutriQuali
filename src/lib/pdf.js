@@ -93,6 +93,7 @@ const LABELS = { arm: 'Braço', forearm: 'Antebraço', chest: 'Tórax', abdomen:
 function assessmentRows(a, patient) {
   const age = ageFrom(patient.birth_date, new Date(`${a.measured_at}T12:00:00`)), bmi = calculateBmi(a.weight_kg, a.height_cm), cls = classifyBmi(bmi, age), rcq = waistHipRatio(a.waist_cm, a.hip_cm);
   return [
+    a.measured_by && ['Origem das medidas', a.measured_by === 'patient' ? 'Informadas pelo paciente' : 'Feitas por um profissional'],
     a.weight_kg && ['Peso', `${num(a.weight_kg)} kg`], a.height_cm && ['Altura', `${num(a.height_cm)} cm`],
     bmi && ['IMC', `${num(bmi)} kg/m²${age != null && cls ? `  (${cls.label})` : ''}`],
     a.waist_cm && ['Cintura', `${num(a.waist_cm)} cm`], a.hip_cm && ['Quadril', `${num(a.hip_cm)} cm`], rcq && ['Relação cintura/quadril', num(rcq, 2)],

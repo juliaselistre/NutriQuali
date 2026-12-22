@@ -13,7 +13,7 @@ export function demoTables() {
     'Arroz, integral, cozido', 'Feijão, carioca, cozido', 'Frango, peito, sem pele, grelhado', 'Alface, crespa, crua', 'Tomate, com semente, cru',
     'Azeite, de oliva, extra virgem', 'Banana, prata, crua', 'Aveia, flocos, crua', 'Pão, trigo, forma, integral', 'Ovo, de galinha, inteiro, cozido/10minutos',
     'Maçã, Fuji, com casca, crua', 'Castanha-do-Brasil, crua', 'Mamão, Papaia, cru', 'Brócolis, cozido', 'Batata, doce, cozida');
-  const P = (id, full_name, birth_date, sex, goals, extra = {}) => ({ id, full_name, birth_date, sex, goals, phone: '(00) 90000-0000', email: '', allergies: '', restrictions: '', notes: '', active: true, consent_at: day(-90), created_at: at(-100, 9), ...extra });
+  const P = (id, full_name, birth_date, sex, goals, extra = {}) => ({ id, full_name, birth_date, sex, goals, phone: '(11) 90000-0000', email: '', allergies: '', restrictions: '', notes: '', active: true, consent_at: day(-90), created_at: at(-100, 9), ...extra });
   const A = (id, patient_id, off, weight_kg, height_cm, w, h, folds, muscle) => ({ id, patient_id, measured_at: day(off), weight_kg, height_cm, waist_cm: w, hip_cm: h, circumferences: { arm: 30, thigh: 56 }, skinfolds: folds || {}, body_fat_pct: folds ? { a1: 34.2, a2: 32.9, a3: 31.5, a4: 30.1 }[id] ?? null : null, body_fat_method: folds ? 'Bioimpedância' : null, muscle_mass_kg: muscle ?? null, notes: '' });
   const C = (id, patient_id, occurred_at, status, kind, anamnesis = {}, clinical_notes = '') => ({ id, patient_id, occurred_at, status, kind, anamnesis, clinical_notes });
   return {
@@ -36,7 +36,7 @@ export function demoTables() {
       C('c7', 'p5', at(-12, 11), 'done', 'Primeira consulta', {}, ''),
       C('c8', 'p6', at(-150, 11), 'done', 'Alta', {}, ''),
       C('s0', 'p2', at(-1, 14, 30), 'scheduled', 'Retorno'),
-      C('s1', 'p1', at(0, 20, 30), 'scheduled', 'Retorno'),
+      { ...C('s1', 'p1', at(0, 23, 30), 'scheduled', 'Retorno'), meeting_url: 'https://meet.google.com/exemplo' },
       C('s2', 'p3', at(1, 10), 'scheduled', 'Retorno'),
       C('s3', 'p2', at(3, 14, 30), 'scheduled', 'Retorno'),
     ],
