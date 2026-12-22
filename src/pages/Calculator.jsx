@@ -27,14 +27,14 @@ export default function Calculator({ patientId, go, embedded }) {
     setBusy(true);
     try {
       await save('energy_calculations', { patient_id: pid, calculated_at: isoDate(), inputs: { ...v, sex: f.sex, equation: f.eq }, results: { geb, get, vet, bmi, macros: { p: m.proteinG, c: m.carbsG, f: m.fatG } } });
-      say('Cálculo salvo no prontuário'); if (!embedded) go('pacientes', pid, 'calculos');
+      say('Plano nutricional salvo'); if (!embedded) go('pacientes', pid, 'calculos');
     } catch (e) { console.error(e); say('Não foi possível salvar. Tente de novo.'); }
     setBusy(false);
   }
   return <>
     {!embedded && <div className="page-head"><h1>Calculadora nutricional</h1></div>}
     <div className="calc"><div className="calc-form"><section className="card"><div className="form">
-      {!embedded && <Field label="Paciente" full hint="Opcional. Preenche os dados e permite salvar no prontuário."><select value={pid} onChange={e => { setPid(e.target.value); if (e.target.value) setF({ ...f, ...prefill(data, e.target.value) }); }}><option value="">Cálculo avulso</option>{[...data.patients].sort((a, b) => a.full_name.localeCompare(b.full_name)).map(p => <option key={p.id} value={p.id}>{p.full_name}</option>)}</select></Field>}
+      {!embedded && <Field label="Paciente" full hint="Opcional. Preenche os dados e permite salvar no plano nutricional dele."><select value={pid} onChange={e => { setPid(e.target.value); if (e.target.value) setF({ ...f, ...prefill(data, e.target.value) }); }}><option value="">Cálculo avulso</option>{[...data.patients].sort((a, b) => a.full_name.localeCompare(b.full_name)).map(p => <option key={p.id} value={p.id}>{p.full_name}</option>)}</select></Field>}
       <Field label="Sexo na equação"><select {...set('sex')}><option value="">Escolha</option><option value="female">Feminino</option><option value="male">Masculino</option></select></Field>
       <Field label="Idade"><NumInput unit="anos" {...set('age')} /></Field><Field label="Peso"><NumInput unit="kg" {...set('weight')} /></Field><Field label="Altura"><NumInput unit="cm" {...set('height')} /></Field>
       <Field label="Equação" full><select {...set('eq')}>{Object.entries(EQUATIONS).map(([k, e]) => <option key={k} value={k}>{e.label}</option>)}</select></Field>
@@ -49,7 +49,7 @@ export default function Calculator({ patientId, go, embedded }) {
       <Plate totals={totals} size={210} />{m && <MacroList totals={totals} weight={v.weight} />}
       <dl className="kv"><div><dt>TMB / GEB</dt><dd>{num(geb, 0)} kcal</dd></div><div><dt>GET</dt><dd>{num(get, 0)} kcal</dd></div><div><dt>VET</dt><dd>{num(vet, 0)} kcal</dd></div><div><dt>IMC</dt><dd>{num(bmi)} {bmi && v.age != null && <Tag tone={cls.tone}>{cls.label}</Tag>}</dd></div></dl>
       {ready && vet < geb && <p className="alert">O VET ficou abaixo do gasto basal estimado.</p>}
-      {pid && <button className="btn wide-btn" disabled={!m || busy} onClick={store}>Salvar no prontuário</button>}
+      {pid && <button className="btn wide-btn" disabled={!m || busy} onClick={store}>Salvar plano nutricional</button>}
       <p className="hint">TMB e GEB usam a mesma estimativa. GET = GEB × atividade × injúria. VET = GET + ajuste. A conduta é da nutricionista.</p>
     </section></div>
   </>;

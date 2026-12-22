@@ -1,19 +1,19 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ArrowDown, ArrowLeft, ArrowUp, ChevronDown, ChevronUp, FileDown, Plus, Trash2 } from 'lucide-react';
-import { useStore, ofPatient } from '../lib/store';
+import { useStore } from '../lib/store';
 import { Confirm, Empty, Field, FormModal, MacroBar, MacroList, Modal, NumInput, Plate } from '../components/ui';
 import { FoodSearch } from './Foods';
 import { per100, searchFoods, TACO_SOURCE } from '../lib/taco';
 import { itemTotals, mealTotals, planTotals } from '../lib/nutrition';
-import { byDate, isoDate, num, parseNum, toInput } from '../lib/format';
+import { isoDate, num, parseNum, toInput } from '../lib/format';
 import { guard } from '../lib/guard';
+import { patientPlans, targetsFrom } from '../lib/plans';
 import { usePdf } from '../lib/usePdf';
 
 const uid = () => Math.random().toString(36).slice(2, 10);
 const MEALS = [['Café da manhã', '07:30'], ['Lanche da manhã', '10:00'], ['Almoço', '12:30'], ['Lanche da tarde', '16:00'], ['Jantar', '19:30']];
 export function newPlan(data, patientId) {
-  const calc = ofPatient(data.energy_calculations, patientId).sort(byDate('created_at')).at(-1);
-  return { patient_id: patientId, title: 'Plano alimentar', status: 'draft', start_date: isoDate(), end_date: null, energy_kcal: calc?.results.vet ?? null, macro_targets: calc ? { p: calc.inputs.p, c: calc.inputs.c, f: calc.inputs.f } : {}, guidance: '', meals: MEALS.map(([name, time]) => ({ id: uid(), name, time, notes: '', items: [] })) };
+  return { patient_id: patientId, title: 'Plano alimentar', status: 'draft', start_date: isoDate(), end_date: null, ...targetsFrom(patientPlans(data, patientId).calc), guidance: '', meals: MEALS.map(([name, time]) => ({ id: uid(), name, time, notes: '', items: [] })) };
 }
 
 function AddFood({ onAdd, onClose }) {
@@ -37,10 +37,11 @@ function AddFood({ onAdd, onClose }) {
     {!list.length && <Empty title="Não encontrado na TACO" />}<button className="btn ghost wide-btn" onClick={() => setManual({ name: q, kcal: '', p: '', c: '', f: '', fiber: '' })}>Cadastrar alimento fora da TACO</button></div></Modal>;
 }
 
-export default function PlanEditor({ plan, patient, onBack }) {
-  const { save, remove, say } = useStore(), [p, setP] = useState(() => JSON.parse(JSON.stringify(plan))), [id, setId] = useState(plan.id), [dirty, setDirty] = useState(!plan.id), [adding, setAdding] = useState(null), [ask, setAsk] = useState(null), [busy, setBusy] = useState(false), [pdf, making] = usePdf(), [nutri, setNutri] = useState(false);
+export default function PlanEditor({ plan, patient, onBack, go }) {
+  const { save, remove, say, data } = useStore(), [p, setP] = useState(() => JSON.parse(JSON.stringify(plan))), [id, setId] = useState(plan.id), [dirty, setDirty] = useState(!plan.id), [adding, setAdding] = useState(null), [ask, setAsk] = useState(null), [busy, setBusy] = useState(false), [pdf, making] = usePdf(), [nutri, setNutri] = useState(false);
   const [open, setOpen] = useState(() => new Set(plan.meals.slice(0, plan.id ? 0 : 1).map(m => m.id))), toggle = mid => setOpen(o => { const n = new Set(o); if (!n.delete(mid)) n.add(mid); return n; });
   const [target, setTarget] = useState(toInput(plan.energy_kcal));
+  const { calc } = patientPlans(data, patient.id), linked = calc && p.macro_targets?.calc_id === calc.id;
   const edit = patch => { setP(o => ({ ...o, ...patch })); setDirty(true); };
   const meal = (mid, fn) => { setP(o => ({ ...o, meals: o.meals.map(m => m.id === mid ? fn(m) : m) })); setDirty(true); };
   const move = (i, d) => { const m = [...p.meals]; [m[i], m[i + d]] = [m[i + d], m[i]]; edit({ meals: m }); };
@@ -50,13 +51,19 @@ export default function PlanEditor({ plan, patient, onBack }) {
   async function store() {
     if (!p.title.trim()) return say('Dê um nome ao plano');
     setBusy(true);
-    try { const { id: _i, created_at, updated_at, owner_id, ...row } = p; const r = await save('meal_plans', { ...row, start_date: row.start_date || null, end_date: row.end_date || null, energy_kcal: goal }, id); setId(r.id); setDirty(false); say('Plano salvo'); }
+    try { const { id: _i, created_at, updated_at, owner_id, ...row } = p; const r = await save('meal_plans', { ...row, start_date: row.start_date || null, end_date: row.end_date || null, energy_kcal: goal }, id); setId(r.id); setDirty(false);
+      const old = r.status === 'active' ? data.meal_plans.filter(m => m.patient_id === patient.id && m.id !== r.id && m.status === 'active') : [];
+      for (const m of old) await save('meal_plans', { status: 'archived' }, m.id);
+      say(old.length ? 'Plano salvo e em uso. O anterior foi arquivado' : 'Plano salvo'); }
     catch (e) { console.error(e); say('Não foi possível salvar. O plano continua aberto aqui.'); }
     setBusy(false);
   }
   return <div className="editor">
     <div className="page-head"><button className="btn ghost" onClick={() => dirty ? setAsk('leave') : onBack()}><ArrowLeft size={18} />Planos</button><span className="grow" /><button className="btn wide-only" disabled={busy || !dirty} onClick={store}>{busy ? 'Salvando…' : dirty ? 'Salvar plano' : 'Salvo'}</button></div>
     {patient.restrictions && <p className="alert"><b>Restrição:</b> {patient.restrictions}</p>}
+    {!calc ? <div className="linkbar"><span>Este paciente ainda não tem plano nutricional, então o cardápio está sem metas.</span><button className="btn small" onClick={() => go('pacientes', patient.id, 'calculos')}>Definir metas</button></div>
+      : linked ? <p className="linkbar ok">Ligado ao plano nutricional: {num(calc.results.vet, 0)} kcal, com {num(calc.inputs.p)}% de proteínas, {num(calc.inputs.c)}% de carboidratos e {num(calc.inputs.f)}% de gorduras.</p>
+      : <div className="linkbar"><span>O plano nutricional atual é de {num(calc.results.vet, 0)} kcal, e este cardápio usa outras metas.</span><button className="btn small" onClick={() => { edit({ macro_targets: targetsFrom(calc).macro_targets }); setTarget(toInput(calc.results.vet)); }}>Usar metas atuais</button></div>}
     <div className="plan-grid"><div>
       <section className="card"><div className="form"><Field label="Nome do plano" full><input value={p.title} onChange={e => edit({ title: e.target.value })} /></Field><Field label="Início"><input type="date" value={p.start_date || ''} onChange={e => edit({ start_date: e.target.value })} /></Field><Field label="Fim"><input type="date" value={p.end_date || ''} onChange={e => edit({ end_date: e.target.value })} /></Field><Field label="Meta de energia"><NumInput unit="kcal" value={target} onChange={e => { setTarget(e.target.value); setDirty(true); }} /></Field><Field label="Situação"><select value={p.status} onChange={e => edit({ status: e.target.value })}><option value="draft">Rascunho</option><option value="active">Em uso</option><option value="archived">Arquivado</option></select></Field></div></section>
       {p.meals.map((m, i) => !open.has(m.id) ? <button className="card meal-row" key={m.id} aria-expanded="false" onClick={() => toggle(m.id)}><span className="when"><b>{m.time ? m.time.replace(':', 'h') : ''}</b></span><span className="grow"><b>{m.name}</b><small>{m.items.length ? m.items.map(x => x.name.split(',')[0]).join(', ') : 'Toque para montar'}</small></span><strong>{num(mealTotals(m).kcal, 0)} kcal</strong><ChevronDown size={20} /></button> : <section className="card meal" key={m.id}><header><input type="time" aria-label="Horário" value={m.time} onChange={e => meal(m.id, x => ({ ...x, time: e.target.value }))} /><input className="meal-name" aria-label="Nome da refeição" value={m.name} onChange={e => meal(m.id, x => ({ ...x, name: e.target.value }))} /><b>{num(mealTotals(m).kcal, 0)} kcal</b>

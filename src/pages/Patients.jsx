@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { ChevronRight, Search, UserPlus } from 'lucide-react';
 import { useStore, ofPatient } from '../lib/store';
 import { Avatar, Empty, Field, FormModal, Tag } from '../components/ui';
+import { patientPlans } from '../lib/plans';
 import { ageFrom, fmtDate, fold, isoDate } from '../lib/format';
 
 const BLANK = { full_name: '', birth_date: '', sex: '', phone: '', email: '', goals: '', allergies: '', restrictions: '', notes: '', active: true, consent_at: '' };
@@ -38,8 +39,8 @@ export default function Patients({ go, startNew }) {
     <div className="toolbar"><label className="search"><Search size={18} /><input type="search" aria-label="Buscar paciente" placeholder="Nome ou telefone" value={q} onChange={e => setQ(e.target.value)} /></label>
       <div className="seg" role="group" aria-label="Situação">{[['ativos', 'Ativos'], ['inativos', 'Inativos'], ['todos', 'Todos']].map(([k, l]) => <button key={k} aria-pressed={show === k} onClick={() => setShow(k)}>{l}</button>)}</div></div>
     <section className="card flush">{list.length ? <ul className="rows">{list.map(p => {
-      const age = ageFrom(p.birth_date), last = ofPatient(data.consultations, p.id).filter(c => c.status === 'done').map(c => c.occurred_at).sort().at(-1);
-      return <li key={p.id}><button onClick={() => go('pacientes', p.id)}><Avatar name={p.full_name} /><span className="grow"><b>{p.full_name}</b><small>{[age != null && `${age} anos`, p.goals].filter(Boolean).join(' · ') || 'Cadastro inicial'}</small></span>{!p.active ? <Tag>Inativo</Tag> : <small className="only-wide">{last ? `Última consulta ${fmtDate(last)}` : 'Sem consultas'}</small>}<ChevronRight size={18} /></button></li>;
+      const age = ageFrom(p.birth_date), plans = patientPlans(data, p.id), last = ofPatient(data.consultations, p.id).filter(c => c.status === 'done').map(c => c.occurred_at).sort().at(-1);
+      return <li key={p.id}><button onClick={() => go('pacientes', p.id)}><Avatar name={p.full_name} /><span className="grow"><b>{p.full_name}</b><small>{[age != null && `${age} anos`, p.goals].filter(Boolean).join(' · ') || 'Cadastro inicial'}</small><span className="chips"><i className={plans.calc ? 'on' : ''}>Nutricional{plans.calc ? '' : ' pendente'}</i><i className={plans.meal ? 'on' : ''}>Alimentar{plans.meal ? '' : ' pendente'}</i></span></span>{!p.active ? <Tag>Inativo</Tag> : <small className="only-wide">{last ? `Última consulta ${fmtDate(last)}` : 'Sem consultas'}</small>}<ChevronRight size={18} /></button></li>;
     })}</ul> : <Empty title={q ? 'Nenhum paciente encontrado' : 'Nenhum paciente aqui'} text={q ? 'Confira o nome ou mude o filtro.' : 'Cadastre o primeiro para começar o prontuário.'} />}</section>
     {adding && <PatientForm onClose={() => setAdding(false)} onSaved={p => go('pacientes', p.id)} />}
   </>;

@@ -4,6 +4,7 @@ import { useStore, ofPatient } from '../lib/store';
 import { Bars, Empty, Avatar, Spark } from '../components/ui';
 import { Food, Pattern } from '../components/Foods';
 import ConsultationForm from '../components/ConsultationForm';
+import { missingText, patientPlans } from '../lib/plans';
 import { byDate, fmtDate, fmtTime, isoDate, num, toDate } from '../lib/format';
 
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
@@ -18,7 +19,7 @@ function daysToBirthday(birth, now) {
 }
 
 export default function Dashboard({ go }) {
-  const { data, profile } = useStore(), [attend, setAttend] = useState(null), now = new Date(), today = isoDate(now), month = today.slice(0, 7);
+  const { data, profile } = useStore(), [attend, setAttend] = useState(null), [allCare, setAllCare] = useState(false), now = new Date(), today = isoDate(now), month = today.slice(0, 7);
   const patient = id => data.patients.find(p => p.id === id), name = id => patient(id)?.full_name || '', day = c => isoDate(toDate(c.occurred_at));
   const active = data.patients.filter(p => p.active), done = data.consultations.filter(c => c.status === 'done');
   const sched = data.consultations.filter(c => c.status === 'scheduled').sort(byDate('occurred_at'));
@@ -32,6 +33,7 @@ export default function Dashboard({ go }) {
     ...late.map(c => ({ key: c.id, food: 'cenoura', title: name(c.patient_id), text: `Consulta de ${fmtDate(c.occurred_at).slice(0, 5)} sem registro`, on: () => setAttend(c) })),
     ...active.filter(p => p.birth_date && daysToBirthday(p.birth_date, now) <= 7).map(p => { const n = daysToBirthday(p.birth_date, now); return { key: `b${p.id}`, food: 'cereja', title: p.full_name, text: n === 0 ? 'Faz aniversário hoje' : n === 1 ? 'Faz aniversário amanhã' : `Faz aniversário em ${n} dias`, on: () => go('pacientes', p.id) }; }),
     ...data.meal_plans.filter(m => m.status === 'active' && m.end_date && m.end_date <= isoDate(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 7)) && patient(m.patient_id)?.active).map(m => ({ key: m.id, food: 'brocolis', title: name(m.patient_id), text: m.end_date < today ? 'Plano alimentar vencido' : `Plano alimentar termina em ${fmtDate(m.end_date).slice(0, 5)}`, on: () => go('pacientes', m.patient_id, 'planos') })),
+    ...active.map(p => ({ p, text: missingText(patientPlans(data, p.id)) })).filter(x => x.text).map(({ p, text }) => ({ key: `v${p.id}`, food: 'maca', title: p.full_name, text, on: () => go('pacientes', p.id) })),
     ...active.map(p => ({ p, last: ofPatient(done, p.id).map(day).sort().at(-1) })).filter(x => x.last && x.last < limit && !ofPatient(sched, x.p.id).length).sort((a, b) => a.last.localeCompare(b.last)).map(({ p, last }) => ({ key: `r${p.id}`, food: 'ramo', title: p.full_name, text: `Sem retorno há ${Math.round((toDate(today) - toDate(last)) / DAY)} dias`, on: () => go('pacientes', p.id) })),
   ];
   const evo = active.map(p => { const l = ofPatient(data.body_assessments, p.id).filter(a => a.weight_kg).sort(byDate('measured_at')); return l.length > 1 && { p, to: l.at(-1), from: l[0], diff: l.at(-1).weight_kg - l[0].weight_kg, values: l.map(a => Number(a.weight_kg)) }; }).filter(Boolean).sort((a, b) => b.to.measured_at.localeCompare(a.to.measured_at)).slice(0, 4);
@@ -48,7 +50,7 @@ export default function Dashboard({ go }) {
     <nav className="tiles" aria-label="Atalhos">{[['Novo paciente', 'morango', 'pacientes', 'novo'], ['Agendar', 'limao', 'agenda', 'novo'], ['Calcular', 'maca', 'calculadora', null], ['Alimentos', 'abacate', 'alimentos', null]].map(([l, f, page, tab]) => <button key={l} onClick={() => go(page, null, tab)}><Food name={f} size={38} /><span>{l}</span></button>)}</nav>
 
     {!data.patients.length ? <section className="card welcome"><Food name="morango" size={92} /><h2>Tudo pronto para começar</h2><p>Cadastre o primeiro paciente. A agenda, os lembretes e a evolução aparecem aqui conforme os registros forem feitos.</p><button className="btn" onClick={() => go('pacientes', null, 'novo')}>Cadastrar paciente</button></section> : <div className="cols">
-      <section className="card"><h2>Lembretes</h2>{care.length ? <ul className="rows care">{care.slice(0, 6).map(c => <li key={c.key}><button onClick={c.on}><Food name={c.food} size={30} /><span className="grow"><b>{c.title}</b><small>{c.text}</small></span><ChevronRight size={18} /></button></li>)}</ul> : <Empty title="Tudo em dia" text="Consultas sem registro, aniversários, planos vencendo e pacientes sem retorno aparecem aqui." />}</section>
+      <section className="card"><h2>Lembretes</h2>{care.length ? <ul className="rows care">{care.slice(0, allCare ? undefined : 5).map(c => <li key={c.key}><button onClick={c.on}><Food name={c.food} size={30} /><span className="grow"><b>{c.title}</b><small>{c.text}</small></span><ChevronRight size={18} /></button></li>)}{!allCare && care.length > 5 && <li><button className="more-btn" onClick={() => setAllCare(true)}>Ver os {care.length} lembretes</button></li>}</ul> : <Empty title="Tudo em dia" text="Consultas sem registro, aniversários, planos faltando ou vencendo e pacientes sem retorno aparecem aqui." />}</section>
       <section className="card"><div className="card-head"><h2>Próximas consultas</h2><button className="inline" onClick={() => go('agenda')}>Ver agenda</button></div>{rest.length ? <ul className="rows">{rest.slice(0, 5).map(c => <li key={c.id}><button onClick={() => go('pacientes', c.patient_id)}><span className="when"><b>{fmtTime(c.occurred_at)}</b></span><span className="grow"><b>{name(c.patient_id)}</b><small>{label(c)} · {c.kind || 'Consulta'}</small></span><ChevronRight size={18} /></button></li>)}</ul> : <Empty title={first ? 'Nada depois dessa' : 'Agenda livre'} text="Os próximos horários aparecem aqui." />}</section>
     </div>}
     {data.patients.length > 0 && <details className="more"><summary>Números do consultório</summary><div className="cols">

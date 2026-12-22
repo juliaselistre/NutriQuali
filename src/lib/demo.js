@@ -56,7 +56,7 @@ export function demoTables() {
     ],
     meal_plans: [{
       id: 'm1', patient_id: 'p1', title: 'Plano de manutenção leve', status: 'active', start_date: day(-32), end_date: null, energy_kcal: 1650,
-      macro_targets: { p: 25, c: 45, f: 30 }, guidance: 'Beber água ao longo do dia.\nPreferir alimentos frescos nas feiras do bairro.', created_at: at(-32, 10),
+      macro_targets: { p: 25, c: 45, f: 30, calc_id: 'k1' }, guidance: 'Beber água ao longo do dia.\nPreferir alimentos frescos nas feiras do bairro.', created_at: at(-32, 10),
       meals: [
         { id: 'r1', name: 'Café da manhã', time: '07:30', notes: '', items: [item(pao, 50, '2 fatias'), item(ovo, 100, '2 unidades'), item(mamao, 140, '1/2 unidade')] },
         { id: 'r2', name: 'Lanche da manhã', time: '10:00', notes: '', items: [item(maca, 130, '1 unidade'), item(castanha, 8, '2 unidades')] },
@@ -65,6 +65,6 @@ export function demoTables() {
         { id: 'r5', name: 'Jantar', time: '19:30', notes: '', items: [item(batata, 150, '1 unidade média'), item(frango, 100, '1 filé pequeno'), item(brocolis, 100, '1 xícara'), item(azeite, 5, '1 colher de chá')] },
       ],
     }],
-    energy_calculations: [],
+    energy_calculations: [{ id: 'k1', patient_id: 'p1', calculated_at: day(-32), created_at: at(-32, 9, 30), inputs: { p: 25, c: 45, f: 30 }, results: { geb: 1429, get: 1965, vet: 1650, bmi: 27.5, macros: { p: 103, c: 186, f: 55 } } }],
   };
 }

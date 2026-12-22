@@ -9,9 +9,10 @@ import PlanEditor, { newPlan } from './PlanEditor';
 import { ageFrom, byDate, fmtDate, fmtTime, isoDate, num, parseNum, SEX, toDate, toInput } from '../lib/format';
 import { bodyFatFromSkinfolds, calculateBmi, classifyBmi, planTotals, SKINFOLDS, waistHipRatio } from '../lib/nutrition';
 import { checkFile } from '../lib/db';
+import { patientPlans } from '../lib/plans';
 import { usePdf } from '../lib/usePdf';
 
-const TABS = [['resumo', 'Resumo'], ['consultas', 'Consultas'], ['medidas', 'Medidas'], ['exames', 'Exames'], ['calculos', 'Cálculos'], ['planos', 'Planos'], ['documentos', 'Documentos']];
+const TABS = [['resumo', 'Resumo'], ['calculos', 'Plano nutricional'], ['planos', 'Plano alimentar'], ['consultas', 'Consultas'], ['medidas', 'Medidas'], ['exames', 'Exames'], ['documentos', 'Documentos']];
 const CIRC = { arm: 'Braço', forearm: 'Antebraço', chest: 'Tórax', abdomen: 'Abdome', thigh: 'Coxa', calf: 'Panturrilha', neck: 'Pescoço' };
 
 export default function PatientDetail({ id, tab, go }) {
@@ -30,18 +31,31 @@ export default function PatientDetail({ id, tab, go }) {
 
 const useSorted = (table, p, key) => ofPatient(useStore().data[table], p.id).sort(byDate(key));
 
+function PlanLinks({ p, go }) {
+  const { data } = useStore(), { calc, meal, outdated } = patientPlans(data, p.id), open = k => go('pacientes', p.id, k), kcal = meal && planTotals(meal.meals).kcal;
+  const w = ofPatient(data.body_assessments, p.id), need = [!['female', 'male'].includes(p.sex) && 'sexo', !p.birth_date && 'nascimento', !w.some(a => a.weight_kg) && 'peso', !w.some(a => a.height_cm) && 'altura'].filter(Boolean);
+  return <section className="card links" aria-label="Planos do paciente">
+    <div><header><h2>Plano nutricional</h2><Tag tone={calc ? 'good' : 'neutral'}>{calc ? 'Definido' : 'Pendente'}</Tag></header>
+      {calc ? <><p className="big">{num(calc.results.vet, 0)} <small>kcal por dia</small></p><p className="hint">Proteínas {calc.results.macros.p} g, carboidratos {calc.results.macros.c} g, gorduras {calc.results.macros.f} g. Definido em {fmtDate(calc.calculated_at)}.</p><button className="btn small ghost" onClick={() => open('calculos')}>Ver metas</button></>
+        : <><p className="hint">Metas de calorias e macronutrientes.{need.length ? ` Falta informar: ${need.join(', ')}.` : ' Os dados já estão prontos para o cálculo.'}</p><button className="btn small" onClick={() => open('calculos')}>Definir metas</button></>}</div>
+    <div><header><h2>Plano alimentar</h2><Tag tone={meal?.status === 'active' ? 'good' : 'neutral'}>{!meal ? 'Pendente' : meal.status === 'active' ? 'Em uso' : 'Rascunho'}</Tag></header>
+      {meal ? <><p className="big">{num(kcal, 0)} <small>kcal no cardápio</small></p><p className="hint">{meal.title}, com {meal.meals.length} refeições.{outdated ? ' As metas mudaram depois deste cardápio.' : calc ? ` Diferença da meta: ${kcal - calc.results.vet > 0 ? '+' : ''}${num(kcal - calc.results.vet, 0)} kcal.` : ''}</p><button className="btn small ghost" onClick={() => open('planos')}>Ver cardápio</button></>
+        : <><p className="hint">{calc ? 'Já começa com as metas do plano nutricional.' : 'Defina as metas primeiro, para o cardápio já nascer com elas.'}</p><button className={`btn small${calc ? '' : ' ghost'}`} onClick={() => open('planos-novo')}>Montar cardápio</button></>}</div>
+  </section>;
+}
+
 function Summary({ p, go }) {
   const { remove, say, db, data } = useStore(), [del, setDel] = useState(false);
-  const as = useSorted('body_assessments', p, 'measured_at'), cs = useSorted('consultations', p, 'occurred_at'), plans = useSorted('meal_plans', p, 'created_at'), last = as.at(-1), w = as.filter(a => a.weight_kg);
-  const bmi = last && calculateBmi(last.weight_kg, last.height_cm), cls = classifyBmi(bmi, ageFrom(p.birth_date)), next = cs.find(c => c.status === 'scheduled' && isoDate(toDate(c.occurred_at)) >= isoDate()), prev = cs.filter(c => c.status === 'done').at(-1), plan = [...plans].reverse().find(x => x.status === 'active');
+  const as = useSorted('body_assessments', p, 'measured_at'), cs = useSorted('consultations', p, 'occurred_at'), last = as.at(-1), w = as.filter(a => a.weight_kg);
+  const bmi = last && calculateBmi(last.weight_kg, last.height_cm), cls = classifyBmi(bmi, ageFrom(p.birth_date)), next = cs.find(c => c.status === 'scheduled' && isoDate(toDate(c.occurred_at)) >= isoDate()), prev = cs.filter(c => c.status === 'done').at(-1);
   const contact = [['Telefone', p.phone], ['E-mail', p.email], ['Nascimento', p.birth_date && fmtDate(p.birth_date)], ['Objetivo', p.goals], ['Restrições', p.restrictions], ['Observações', p.notes], ['Consentimento LGPD', p.consent_at ? `Assinado em ${fmtDate(p.consent_at)}` : 'Não registrado']].filter(r => r[1]);
   const act = k => go('pacientes', p.id, `${k}-novo`);
   return <>
-    <div className="quick"><button className="btn" onClick={() => act('consultas')}><ClipboardPlus size={20} />Nova consulta</button><button className="btn" onClick={() => act('medidas')}><Ruler size={20} />Novas medidas</button><button className="btn" onClick={() => act('planos')}><Utensils size={20} />Novo plano</button></div>
+    <div className="quick"><button className="btn" onClick={() => act('consultas')}><ClipboardPlus size={20} />Nova consulta</button><button className="btn" onClick={() => act('medidas')}><Ruler size={20} />Novas medidas</button><button className="btn" onClick={() => act('planos')}><Utensils size={20} />Novo cardápio</button></div>
+    <PlanLinks p={p} go={go} />
     <dl className="stats"><div><dt>Peso atual</dt><dd>{last?.weight_kg ? `${num(last.weight_kg)} kg` : '—'}</dd></div><div><dt>IMC</dt><dd>{num(bmi)}</dd>{bmi && <Tag tone={cls.tone}>{cls.label}</Tag>}</div><div><dt>Última consulta</dt><dd>{prev ? fmtDate(prev.occurred_at).slice(0, 5) : '—'}</dd></div><div><dt>Próxima consulta</dt><dd>{next ? fmtDate(next.occurred_at).slice(0, 5) : '—'}</dd></div></dl>
     <div className="cols"><section className="card"><h2>Peso</h2>{w.length > 1 ? <LineChart label="Peso" unit="kg" points={w.map(a => ({ x: a.measured_at, y: Number(a.weight_kg) }))} /> : <Empty title="Ainda sem evolução" text="O gráfico aparece com duas avaliações."><button className="btn small" onClick={() => go('pacientes', p.id, 'medidas')}>Registrar medidas</button></Empty>}</section>
       <section className="card"><h2>Cadastro</h2><dl className="info">{contact.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl></section>
-      <section className="card"><h2>Plano em uso</h2>{plan ? <button className="link" onClick={() => go('pacientes', p.id, 'planos')}>{plan.title}<small>{num(planTotals(plan.meals).kcal, 0)} kcal · {plan.meals.length} refeições</small></button> : <Empty title="Nenhum plano em uso"><button className="btn small" onClick={() => go('pacientes', p.id, 'planos')}>Criar plano</button></Empty>}</section>
       <section className="card"><h2>Última conduta</h2><p className="pre">{prev?.clinical_notes || 'Nenhuma conduta registrada.'}</p></section></div>
     <button className="btn ghost danger-text" onClick={() => setDel(true)}><Trash2 size={17} />Excluir paciente</button>
     {del && <Confirm title={`Excluir ${p.full_name}?`} text="Isso apaga também consultas, medidas, exames, cálculos e planos, e não dá para desfazer. Para só tirar da lista, mude a situação para Inativo no cadastro. Verifique antes o prazo legal de guarda do prontuário." action="Excluir tudo" onClose={() => setDel(false)} onConfirm={async () => { await db.removeFiles(ofPatient(data.exams, p.id).map(e => e.file_path).filter(Boolean)); await remove('patients', p.id); say('Paciente excluído'); go('pacientes'); }} />}
@@ -140,15 +154,16 @@ function Exams({ p }) {
 }
 
 function Calcs({ p, go }) {
-  const { remove, say } = useStore(), list = useSorted('energy_calculations', p, 'created_at').reverse(), [del, setDel] = useState(null);
-  return <><div className="page-head sub"><h2>Necessidades nutricionais</h2></div><Calculator patientId={p.id} go={go} embedded />
-    {list.length > 0 && <section className="card"><h2>Cálculos salvos</h2><ul className="list">{list.map(c => <li key={c.id}><span className="grow"><b>{fmtDate(c.calculated_at)}: VET {num(c.results.vet, 0)} kcal</b><small>GEB {num(c.results.geb, 0)} · GET {num(c.results.get, 0)} · P {c.results.macros.p} g · C {c.results.macros.c} g · G {c.results.macros.f} g</small></span><button className="icon-btn" aria-label="Excluir cálculo" onClick={() => setDel(c)}><Trash2 size={17} /></button></li>)}</ul><p className="hint">O cálculo mais recente vira a meta dos novos planos.</p></section>}
+  const { remove, say, data } = useStore(), list = useSorted('energy_calculations', p, 'created_at').reverse(), [del, setDel] = useState(null), { calc, meal } = patientPlans(data, p.id);
+  return <><div className="page-head sub"><h2>Plano nutricional</h2></div>
+    {calc && <div className="linkbar ok"><span>Metas em vigor: <b>{num(calc.results.vet, 0)} kcal</b> por dia, de {fmtDate(calc.calculated_at)}.</span><button className="btn small" onClick={() => go('pacientes', p.id, meal ? 'planos' : 'planos-novo')}>{meal ? 'Ver plano alimentar' : 'Montar plano alimentar'}</button></div>}<Calculator patientId={p.id} go={go} embedded />
+    {list.length > 0 && <section className="card"><h2>Histórico de metas</h2><ul className="list">{list.map(c => <li key={c.id}><span className="grow"><b>{fmtDate(c.calculated_at)}: VET {num(c.results.vet, 0)} kcal</b><small>GEB {num(c.results.geb, 0)} · GET {num(c.results.get, 0)} · P {c.results.macros.p} g · C {c.results.macros.c} g · G {c.results.macros.f} g</small></span><button className="icon-btn" aria-label="Excluir cálculo" onClick={() => setDel(c)}><Trash2 size={17} /></button></li>)}</ul><p className="hint">O registro mais recente é o plano nutricional em vigor.</p></section>}
     {del && <Confirm title="Excluir este cálculo?" text="Ele sai do prontuário e não dá para desfazer." action="Excluir cálculo" onClose={() => setDel(null)} onConfirm={async () => { await remove('energy_calculations', del.id); say('Cálculo excluído'); }} />}</>;
 }
 
-function Plans({ p, startNew }) {
+function Plans({ p, startNew, go }) {
   const { data } = useStore(), list = useSorted('meal_plans', p, 'created_at').reverse(), [open, setOpen] = useState(() => startNew ? newPlan(data, p.id) : null), [copy, setCopy] = useState(false);
-  if (open) return <PlanEditor plan={open} patient={p} onBack={() => setOpen(null)} />;
+  if (open) return <PlanEditor plan={open} patient={p} go={go} onBack={() => setOpen(null)} />;
   const others = data.meal_plans.filter(m => m.patient_id !== p.id);
   const dup = m => setOpen({ ...JSON.parse(JSON.stringify(m)), id: undefined, created_at: undefined, updated_at: undefined, patient_id: p.id, title: m.patient_id === p.id ? `${m.title} (cópia)` : m.title, status: 'draft', start_date: isoDate(), end_date: null, ...(m.patient_id !== p.id ? { energy_kcal: newPlan(data, p.id).energy_kcal, macro_targets: newPlan(data, p.id).macro_targets } : {}) });
   return <><div className="page-head sub"><h2>Planos alimentares</h2><button className="btn" onClick={() => setOpen(newPlan(data, p.id))}><Plus size={18} />Novo plano</button></div>
