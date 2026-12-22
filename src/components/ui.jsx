@@ -90,6 +90,23 @@ export function Plate({ totals, target, size = 190 }) {
   </svg>;
 }
 
+// Barra fina de macros, para resumos que acompanham a rolagem.
+export function MacroBar({ totals }) {
+  const share = macroShare(totals);
+  return <span className="macrobar" role="img" aria-label={MACROS.map(([k, l]) => `${l} ${num(share[k], 0)}%`).join(', ')}>{MACROS.map(([k]) => share[k] > 0 && <i key={k} className={`m-${k}`} style={{ flexGrow: share[k] }} />)}</span>;
+}
+
+export function Spark({ values }) {
+  const lo = Math.min(...values), hi = Math.max(...values), y = v => 22 - (v - lo) / (hi - lo || 1) * 16, x = i => 4 + i / (values.length - 1) * 56;
+  return <svg className="spark" width="66" height="28" aria-hidden="true"><polyline points={values.map((v, i) => `${x(i)},${y(v)}`).join(' ')} /><circle cx={x(values.length - 1)} cy={y(values.at(-1))} r="3.5" /></svg>;
+}
+
+// Grupo recolhível de campos; mostra quantos já têm resposta.
+export function Group({ title, filled, children }) {
+  const [start] = useState(filled > 0);
+  return <details className="group full" open={start || undefined}><summary><span>{title}</span><small>{filled ? `${filled} ${filled === 1 ? 'preenchido' : 'preenchidos'}` : 'Opcional'}</small></summary><div className="form">{children}</div></details>;
+}
+
 export function MacroList({ totals, weight }) {
   const share = macroShare(totals);
   return <ul className="macros">{MACROS.map(([k, l]) => <li key={k}><i className={`dot m-${k}`} /><span>{l}</span><b>{num(totals[k], 0)} g</b><small>{num(share[k], 0)}%{weight ? ` · ${num(totals[k] / weight, 1)} g/kg` : ''}</small></li>)}</ul>;

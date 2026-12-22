@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useStore, ofPatient } from '../lib/store';
-import { Field, NumInput, Plate, MacroList, Tag } from '../components/ui';
+import { Field, NumInput, Plate, MacroBar, MacroList, Tag } from '../components/ui';
 import { ACTIVITY, EQUATIONS, calculateBmi, calculateEnergy, calculateMacros, classifyBmi } from '../lib/nutrition';
 import { ageFrom, byDate, isoDate, num, parseNum, toInput } from '../lib/format';
 
@@ -33,7 +33,7 @@ export default function Calculator({ patientId, go, embedded }) {
   }
   return <>
     {!embedded && <div className="page-head"><h1>Calculadora nutricional</h1></div>}
-    <div className="calc"><section className="card"><div className="form">
+    <div className="calc"><div className="calc-form"><section className="card"><div className="form">
       {!embedded && <Field label="Paciente" full hint="Opcional. Preenche os dados e permite salvar no prontuário."><select value={pid} onChange={e => { setPid(e.target.value); if (e.target.value) setF({ ...f, ...prefill(data, e.target.value) }); }}><option value="">Cálculo avulso</option>{[...data.patients].sort((a, b) => a.full_name.localeCompare(b.full_name)).map(p => <option key={p.id} value={p.id}>{p.full_name}</option>)}</select></Field>}
       <Field label="Sexo na equação"><select {...set('sex')}><option value="">Escolha</option><option value="female">Feminino</option><option value="male">Masculino</option></select></Field>
       <Field label="Idade"><NumInput unit="anos" {...set('age')} /></Field><Field label="Peso"><NumInput unit="kg" {...set('weight')} /></Field><Field label="Altura"><NumInput unit="cm" {...set('height')} /></Field>
@@ -43,7 +43,7 @@ export default function Calculator({ patientId, go, embedded }) {
       <Field label="Fator de injúria" hint="Use 1 quando não se aplica"><NumInput {...set('injury')} /></Field>
       <Field label="Ajuste pelo objetivo" hint="Negativo para déficit"><span className="with-unit"><input inputMode="text" autoComplete="off" aria-label="Ajuste pelo objetivo em kcal" {...set('adjust')} /><i>kcal</i></span></Field>
       <fieldset className="full pcts"><legend>Distribuição de macronutrientes</legend><Field label="Proteínas"><NumInput unit="%" {...set('p')} /></Field><Field label="Carboidratos"><NumInput unit="%" {...set('c')} /></Field><Field label="Gorduras"><NumInput unit="%" {...set('f')} /></Field>{!okPct && <p className="alert">A soma está em {num(sum)}%. Precisa fechar em 100%.</p>}</fieldset>
-    </div></section>
+    </div></section>{ready && <div className="dock"><div className="grow"><p><b>{num(vet, 0)}</b> kcal de VET</p><MacroBar totals={totals} /></div><p>GEB {num(geb, 0)}<br />GET {num(get, 0)}</p></div>}</div>
     <section className="card result" aria-live="polite">
       {v.age != null && !adult ? <p className="alert">Estas equações valem para adultos a partir de 18 anos.</p> : !ready && <p className="hint">Preencha sexo, idade, peso (20 a 400 kg) e altura (100 a 250 cm) para ver o resultado.</p>}
       <Plate totals={totals} size={210} />{m && <MacroList totals={totals} weight={v.weight} />}

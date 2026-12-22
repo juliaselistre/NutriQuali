@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { ArrowLeft, Copy, FileDown, FileText, Pencil, Plus, Trash2 } from 'lucide-react';
+import { ArrowLeft, ClipboardPlus, Copy, FileDown, FileText, Pencil, Plus, Ruler, Trash2, Utensils } from 'lucide-react';
 import { useStore, ofPatient } from '../lib/store';
-import { Avatar, Confirm, Empty, Field, FormModal, LineChart, NumInput, Tag } from '../components/ui';
+import { Avatar, Confirm, Empty, Field, FormModal, Group, LineChart, NumInput, Tag } from '../components/ui';
 import { PatientForm } from './Patients';
 import ConsultationForm, { ANAMNESIS } from '../components/ConsultationForm';
 import Calculator from './Calculator';
@@ -17,14 +17,14 @@ const CIRC = { arm: 'Braço', forearm: 'Antebraço', chest: 'Tórax', abdomen: '
 export default function PatientDetail({ id, tab, go }) {
   const { data } = useStore(), p = data.patients.find(x => x.id === id), [edit, setEdit] = useState(false);
   if (!p) return <section className="card"><Empty title="Paciente não encontrado"><button className="btn" onClick={() => go('pacientes')}>Ver pacientes</button></Empty></section>;
-  const age = ageFrom(p.birth_date), t = TABS.some(([k]) => k === tab) ? tab : 'resumo';
+  const age = ageFrom(p.birth_date), [base, fresh] = (tab || '').split('-'), t = TABS.some(([k]) => k === base) ? base : 'resumo';
   const View = { resumo: Summary, consultas: Consultations, medidas: Measures, exames: Exams, calculos: Calcs, planos: Plans, documentos: Documents }[t];
   return <>
     <button className="back" onClick={() => go('pacientes')}><ArrowLeft size={18} />Pacientes</button>
     <header className="patient-head"><Avatar name={p.full_name} /><div className="grow"><h1>{p.full_name}</h1><p>{[age != null && `${age} anos`, SEX[p.sex], !p.active && 'Inativo'].filter(Boolean).join(' · ')}</p></div><button className="btn ghost" onClick={() => setEdit(true)} aria-label="Editar cadastro"><Pencil size={17} /><span className="only-wide">Editar cadastro</span></button></header>
     {p.allergies && <p className="alert allergy"><b>Alergia:</b> {p.allergies}</p>}
     <nav className="tabs" aria-label="Prontuário">{TABS.map(([k, l]) => <button key={k} aria-current={k === t ? 'page' : undefined} onClick={e => { go('pacientes', id, k); e.currentTarget.scrollIntoView({ inline: 'center', block: 'nearest' }); }}>{l}</button>)}</nav>
-    <View p={p} go={go} key={id + t} />{edit && <PatientForm patient={p} onClose={() => setEdit(false)} />}
+    <View p={p} go={go} startNew={fresh === 'novo'} key={id + t} />{edit && <PatientForm patient={p} onClose={() => setEdit(false)} />}
   </>;
 }
 
@@ -35,7 +35,9 @@ function Summary({ p, go }) {
   const as = useSorted('body_assessments', p, 'measured_at'), cs = useSorted('consultations', p, 'occurred_at'), plans = useSorted('meal_plans', p, 'created_at'), last = as.at(-1), w = as.filter(a => a.weight_kg);
   const bmi = last && calculateBmi(last.weight_kg, last.height_cm), cls = classifyBmi(bmi, ageFrom(p.birth_date)), next = cs.find(c => c.status === 'scheduled' && isoDate(toDate(c.occurred_at)) >= isoDate()), prev = cs.filter(c => c.status === 'done').at(-1), plan = [...plans].reverse().find(x => x.status === 'active');
   const contact = [['Telefone', p.phone], ['E-mail', p.email], ['Nascimento', p.birth_date && fmtDate(p.birth_date)], ['Objetivo', p.goals], ['Restrições', p.restrictions], ['Observações', p.notes], ['Consentimento LGPD', p.consent_at ? `Assinado em ${fmtDate(p.consent_at)}` : 'Não registrado']].filter(r => r[1]);
+  const act = k => go('pacientes', p.id, `${k}-novo`);
   return <>
+    <div className="quick"><button className="btn" onClick={() => act('consultas')}><ClipboardPlus size={20} />Nova consulta</button><button className="btn" onClick={() => act('medidas')}><Ruler size={20} />Novas medidas</button><button className="btn" onClick={() => act('planos')}><Utensils size={20} />Novo plano</button></div>
     <dl className="stats"><div><dt>Peso atual</dt><dd>{last?.weight_kg ? `${num(last.weight_kg)} kg` : '—'}</dd></div><div><dt>IMC</dt><dd>{num(bmi)}</dd>{bmi && <Tag tone={cls.tone}>{cls.label}</Tag>}</div><div><dt>Última consulta</dt><dd>{prev ? fmtDate(prev.occurred_at).slice(0, 5) : '—'}</dd></div><div><dt>Próxima consulta</dt><dd>{next ? fmtDate(next.occurred_at).slice(0, 5) : '—'}</dd></div></dl>
     <div className="cols"><section className="card"><h2>Peso</h2>{w.length > 1 ? <LineChart label="Peso" unit="kg" points={w.map(a => ({ x: a.measured_at, y: Number(a.weight_kg) }))} /> : <Empty title="Ainda sem evolução" text="O gráfico aparece com duas avaliações."><button className="btn small" onClick={() => go('pacientes', p.id, 'medidas')}>Registrar medidas</button></Empty>}</section>
       <section className="card"><h2>Cadastro</h2><dl className="info">{contact.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl></section>
@@ -46,8 +48,8 @@ function Summary({ p, go }) {
   </>;
 }
 
-function Consultations({ p }) {
-  const { remove, say } = useStore(), list = useSorted('consultations', p, 'occurred_at').filter(c => c.status !== 'canceled').reverse(), [form, setForm] = useState(null), [del, setDel] = useState(null);
+function Consultations({ p, startNew }) {
+  const { remove, say } = useStore(), list = useSorted('consultations', p, 'occurred_at').filter(c => c.status !== 'canceled').reverse(), [form, setForm] = useState(startNew ? { mode: 'record' } : null), [del, setDel] = useState(null);
   return <><div className="page-head sub"><h2>Consultas e anamnese</h2><button className="btn ghost" onClick={() => setForm({ mode: 'schedule' })}>Agendar</button><button className="btn" onClick={() => setForm({ mode: 'record' })}><Plus size={18} />Registrar</button></div>
     {list.length ? list.map(c => <article className="card visit" key={c.id}><header><div className="grow"><h3>{fmtDate(c.occurred_at)}</h3><small>{fmtTime(c.occurred_at)} · {c.kind || 'Consulta'}</small></div>{c.status === 'scheduled' && <Tag tone="warn">Agendada</Tag>}<button className="btn small ghost" onClick={() => setForm({ mode: 'record', c: c.status === 'scheduled' && toDate(c.occurred_at) > new Date() ? { ...c, occurred_at: new Date().toISOString() } : c })}>{c.status === 'scheduled' ? 'Atender' : 'Editar'}</button><button className="icon-btn" aria-label="Excluir consulta" onClick={() => setDel(c)}><Trash2 size={17} /></button></header>
       {ANAMNESIS.some(([k]) => c.anamnesis?.[k]) && <dl className="info">{ANAMNESIS.filter(([k]) => c.anamnesis?.[k]).map(([k, l]) => <div key={k}><dt>{l}</dt><dd className="pre">{c.anamnesis[k]}</dd></div>)}</dl>}{c.clinical_notes && <p className="note pre">{c.clinical_notes}</p>}</article>)
@@ -74,17 +76,18 @@ function MeasureForm({ p, item: a, prev, onClose }) {
   }
   return <FormModal title={a ? 'Editar avaliação' : 'Nova avaliação'} onClose={onClose} onSubmit={submit} wide submit="Salvar avaliação"><div className="form">
     <Field label="Data"><input type="date" max={isoDate()} {...set('date')} /></Field><Field label="Peso"><NumInput unit="kg" {...set('weight_kg')} /></Field><Field label="Altura" hint={bmi ? `IMC ${num(bmi)}` : null}><NumInput unit="cm" {...set('height_cm')} /></Field><Field label="Massa muscular"><NumInput unit="kg" {...set('muscle_mass_kg')} /></Field>
-    <h3 className="full">Circunferências</h3><Field label="Cintura"><NumInput unit="cm" {...set('waist_cm')} /></Field><Field label="Quadril"><NumInput unit="cm" {...set('hip_cm')} /></Field>{Object.entries(CIRC).map(([k, l]) => <Field key={k} label={l}><NumInput unit="cm" {...sub('c', k)} /></Field>)}
-    <h3 className="full">Dobras cutâneas</h3>{Object.entries(SKINFOLDS).map(([k, l]) => <Field key={k} label={l}><NumInput unit="mm" {...sub('s', k)} /></Field>)}
-    <div className="full estimate">{est && est.pct > 0 && est.pct < 75 ? <><span>{est.protocol} com Siri: <b>{num(est.pct)}%</b></span><button type="button" className="btn small" onClick={() => setF({ ...f, body_fat_pct: toInput(est.pct), body_fat_method: est.protocol })}>Usar este valor</button></> : <span>{p.sex === 'male' ? 'Com peitoral, abdominal e coxa' : 'Com tricipital, suprailíaca e coxa'}, o sistema estima o % de gordura. Precisa de sexo e nascimento no cadastro.</span>}</div>
+    <Field label="Cintura"><NumInput unit="cm" {...set('waist_cm')} /></Field><Field label="Quadril"><NumInput unit="cm" {...set('hip_cm')} /></Field>
+    <Group title="Outras circunferências" filled={Object.values(f.c).filter(Boolean).length}>{Object.entries(CIRC).map(([k, l]) => <Field key={k} label={l}><NumInput unit="cm" {...sub('c', k)} /></Field>)}</Group>
+    <Group title="Dobras cutâneas" filled={Object.values(f.s).filter(Boolean).length}>{Object.entries(SKINFOLDS).map(([k, l]) => <Field key={k} label={l}><NumInput unit="mm" {...sub('s', k)} /></Field>)}
+    <div className="full estimate">{est && est.pct > 0 && est.pct < 75 ? <><span>{est.protocol} com Siri: <b>{num(est.pct)}%</b></span><button type="button" className="btn small" onClick={() => setF({ ...f, body_fat_pct: toInput(est.pct), body_fat_method: est.protocol })}>Usar este valor</button></> : <span>{p.sex === 'male' ? 'Com peitoral, abdominal e coxa' : 'Com tricipital, suprailíaca e coxa'}, o sistema estima o % de gordura. Precisa de sexo e nascimento no cadastro.</span>}</div></Group>
     <Field label="Gordura corporal"><NumInput unit="%" value={f.body_fat_pct} onChange={e => setF({ ...f, body_fat_pct: e.target.value, body_fat_method: f.body_fat_method.startsWith('Jackson') ? '' : f.body_fat_method })} /></Field><Field label="Método"><input {...set('body_fat_method')} placeholder="Bioimpedância, dobras…" /></Field><Field label="Observações" full><textarea rows="2" {...set('notes')} /></Field>
   </div></FormModal>;
 }
 
 const SERIES = [['weight_kg', 'Peso', 'kg'], ['imc', 'IMC', 'kg/m²'], ['waist_cm', 'Cintura', 'cm'], ['hip_cm', 'Quadril', 'cm'], ['body_fat_pct', '% gordura', '%'], ['muscle_mass_kg', 'Massa muscular', 'kg'], ...Object.entries(CIRC).map(([k, l]) => [`c.${k}`, l, 'cm'])];
 const val = (a, k) => { const v = k === 'imc' ? calculateBmi(a.weight_kg, a.height_cm) : k.startsWith('c.') ? a.circumferences?.[k.slice(2)] : a[k]; return v ? Number(v) : null; };
-function Measures({ p }) {
-  const { remove, say } = useStore(), list = useSorted('body_assessments', p, 'measured_at'), [form, setForm] = useState(null), [del, setDel] = useState(null), [k, setK] = useState('weight_kg'), [pdf, busy] = usePdf(), [ids, setIds] = useState([null, null]);
+function Measures({ p, startNew }) {
+  const { remove, say } = useStore(), list = useSorted('body_assessments', p, 'measured_at'), [all, setAll] = useState(false), [form, setForm] = useState(startNew ? {} : null), [del, setDel] = useState(null), [k, setK] = useState('weight_kg'), [pdf, busy] = usePdf(), [ids, setIds] = useState([null, null]);
   const avail = SERIES.filter(([s]) => list.filter(a => val(a, s)).length > 1), cur = avail.find(([s]) => s === k) || avail[0], from = list.find(a => a.id === ids[0]) || list[0], to = list.find(a => a.id === ids[1]) || list.at(-1);
   return <><div className="page-head sub"><h2>Avaliação antropométrica</h2><button className="btn" onClick={() => setForm({})}><Plus size={18} />Nova avaliação</button></div>
     {!list.length && <section className="card"><Empty title="Nenhuma avaliação" text="Registre peso, circunferências e dobras para acompanhar a evolução." /></section>}
@@ -92,8 +95,9 @@ function Measures({ p }) {
     {list.length > 1 && <section className="card"><h2>Comparar avaliações</h2><div className="form compare">{[from, to].map((x, i) => <Field key={i} label={i ? 'Até' : 'De'}><select value={x.id} onChange={e => setIds(i ? [ids[0], e.target.value] : [e.target.value, ids[1]])}>{list.map(a => <option key={a.id} value={a.id}>{fmtDate(a.measured_at)}</option>)}</select></Field>)}</div>
       <table><thead><tr><th>Medida</th><th>Antes</th><th>Depois</th><th>Mudança</th></tr></thead><tbody>{SERIES.filter(([s]) => val(from, s) && val(to, s)).map(([s, l]) => { const d = val(to, s) - val(from, s); return <tr key={s}><td>{l}</td><td>{num(val(from, s))}</td><td>{num(val(to, s))}</td><td><b>{d > 0 ? '+' : ''}{num(d)}</b></td></tr>; })}</tbody></table>
       <button className="btn ghost" disabled={busy} onClick={() => pdf('evolutionPdf', { patient: p, assessments: list }, 'evolucao')}><FileDown size={17} />Relatório de evolução</button></section>}
-    {[...list].reverse().map(a => { const bmi = calculateBmi(a.weight_kg, a.height_cm), cls = classifyBmi(bmi, ageFrom(p.birth_date, toDate(a.measured_at))), r = waistHipRatio(a.waist_cm, a.hip_cm); return <article className="card visit" key={a.id}><header><h3 className="grow">{fmtDate(a.measured_at)}</h3><button className="icon-btn" aria-label="Gerar PDF da avaliação" disabled={busy} onClick={() => pdf('assessmentPdf', { patient: p, assessment: a }, 'avaliacao')}><FileDown size={18} /></button><button className="icon-btn" aria-label="Editar avaliação" onClick={() => setForm(a)}><Pencil size={17} /></button><button className="icon-btn" aria-label="Excluir avaliação" onClick={() => setDel(a)}><Trash2 size={17} /></button></header>
+    {[...list].reverse().slice(0, all ? undefined : 1).map(a => { const bmi = calculateBmi(a.weight_kg, a.height_cm), cls = classifyBmi(bmi, ageFrom(p.birth_date, toDate(a.measured_at))), r = waistHipRatio(a.waist_cm, a.hip_cm); return <article className="card visit" key={a.id}><header><h3 className="grow">{fmtDate(a.measured_at)}</h3><button className="icon-btn" aria-label="Gerar PDF da avaliação" disabled={busy} onClick={() => pdf('assessmentPdf', { patient: p, assessment: a }, 'avaliacao')}><FileDown size={18} /></button><button className="icon-btn" aria-label="Editar avaliação" onClick={() => setForm(a)}><Pencil size={17} /></button><button className="icon-btn" aria-label="Excluir avaliação" onClick={() => setDel(a)}><Trash2 size={17} /></button></header>
       <dl className="kv">{[['Peso', a.weight_kg && `${num(a.weight_kg)} kg`], ['IMC', bmi && <>{num(bmi)} <Tag tone={cls.tone}>{cls.label}</Tag></>], ['Cintura', a.waist_cm && `${num(a.waist_cm)} cm`], ['Quadril', a.hip_cm && `${num(a.hip_cm)} cm`], ['Cintura/quadril', r && num(r, 2)], ['Gordura', a.body_fat_pct && `${num(a.body_fat_pct)}%`], ['Massa muscular', a.muscle_mass_kg && `${num(a.muscle_mass_kg)} kg`]].filter(x => x[1]).map(([l, v]) => <div key={l}><dt>{l}</dt><dd>{v}</dd></div>)}</dl>{a.notes && <p className="note pre">{a.notes}</p>}</article>; })}
+    {!all && list.length > 1 && <button className="btn ghost wide-btn" onClick={() => setAll(true)}>Ver as {list.length} avaliações</button>}
     {form && <MeasureForm p={p} item={form.id ? form : null} prev={list.at(-1)} onClose={() => setForm(null)} />}
     {del && <Confirm title="Excluir esta avaliação?" text={`As medidas de ${fmtDate(del.measured_at)} saem do histórico e não dá para desfazer.`} action="Excluir avaliação" onClose={() => setDel(null)} onConfirm={async () => { await remove('body_assessments', del.id); say('Avaliação excluída'); }} />}</>;
 }
@@ -142,8 +146,8 @@ function Calcs({ p, go }) {
     {del && <Confirm title="Excluir este cálculo?" text="Ele sai do prontuário e não dá para desfazer." action="Excluir cálculo" onClose={() => setDel(null)} onConfirm={async () => { await remove('energy_calculations', del.id); say('Cálculo excluído'); }} />}</>;
 }
 
-function Plans({ p }) {
-  const { data } = useStore(), list = useSorted('meal_plans', p, 'created_at').reverse(), [open, setOpen] = useState(null), [copy, setCopy] = useState(false);
+function Plans({ p, startNew }) {
+  const { data } = useStore(), list = useSorted('meal_plans', p, 'created_at').reverse(), [open, setOpen] = useState(() => startNew ? newPlan(data, p.id) : null), [copy, setCopy] = useState(false);
   if (open) return <PlanEditor plan={open} patient={p} onBack={() => setOpen(null)} />;
   const others = data.meal_plans.filter(m => m.patient_id !== p.id);
   const dup = m => setOpen({ ...JSON.parse(JSON.stringify(m)), id: undefined, created_at: undefined, updated_at: undefined, patient_id: p.id, title: m.patient_id === p.id ? `${m.title} (cópia)` : m.title, status: 'draft', start_date: isoDate(), end_date: null, ...(m.patient_id !== p.id ? { energy_kcal: newPlan(data, p.id).energy_kcal, macro_targets: newPlan(data, p.id).macro_targets } : {}) });

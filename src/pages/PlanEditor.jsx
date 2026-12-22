@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ArrowLeft, ChevronDown, ChevronUp, FileDown, Plus, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowLeft, ArrowUp, ChevronDown, ChevronUp, FileDown, Plus, Trash2 } from 'lucide-react';
 import { useStore, ofPatient } from '../lib/store';
-import { Confirm, Empty, Field, FormModal, MacroList, Modal, NumInput, Plate } from '../components/ui';
+import { Confirm, Empty, Field, FormModal, MacroBar, MacroList, Modal, NumInput, Plate } from '../components/ui';
 import { FoodSearch } from './Foods';
 import { per100, searchFoods, TACO_SOURCE } from '../lib/taco';
 import { itemTotals, mealTotals, planTotals } from '../lib/nutrition';
@@ -39,6 +39,7 @@ function AddFood({ onAdd, onClose }) {
 
 export default function PlanEditor({ plan, patient, onBack }) {
   const { save, remove, say } = useStore(), [p, setP] = useState(() => JSON.parse(JSON.stringify(plan))), [id, setId] = useState(plan.id), [dirty, setDirty] = useState(!plan.id), [adding, setAdding] = useState(null), [ask, setAsk] = useState(null), [busy, setBusy] = useState(false), [pdf, making] = usePdf(), [nutri, setNutri] = useState(false);
+  const [open, setOpen] = useState(() => new Set(plan.meals.slice(0, plan.id ? 0 : 1).map(m => m.id))), toggle = mid => setOpen(o => { const n = new Set(o); if (!n.delete(mid)) n.add(mid); return n; });
   const [target, setTarget] = useState(toInput(plan.energy_kcal));
   const edit = patch => { setP(o => ({ ...o, ...patch })); setDirty(true); };
   const meal = (mid, fn) => { setP(o => ({ ...o, meals: o.meals.map(m => m.id === mid ? fn(m) : m) })); setDirty(true); };
@@ -55,16 +56,16 @@ export default function PlanEditor({ plan, patient, onBack }) {
   }
   const allergy = patient.allergies || patient.restrictions;
   return <div className="editor">
-    <div className="page-head"><button className="btn ghost" onClick={() => dirty ? setAsk('leave') : onBack()}><ArrowLeft size={18} />Planos</button><span className="grow" /><button className="btn" disabled={busy || !dirty} onClick={store}>{busy ? 'Salvando…' : dirty ? 'Salvar plano' : 'Salvo'}</button></div>
+    <div className="page-head"><button className="btn ghost" onClick={() => dirty ? setAsk('leave') : onBack()}><ArrowLeft size={18} />Planos</button><span className="grow" /><button className="btn wide-only" disabled={busy || !dirty} onClick={store}>{busy ? 'Salvando…' : dirty ? 'Salvar plano' : 'Salvo'}</button></div>
     {allergy && <p className="alert">{[patient.allergies && `Alergia: ${patient.allergies}`, patient.restrictions && `Restrição: ${patient.restrictions}`].filter(Boolean).join('. ')}</p>}
     <div className="plan-grid"><div>
       <section className="card"><div className="form"><Field label="Nome do plano" full><input value={p.title} onChange={e => edit({ title: e.target.value })} /></Field><Field label="Início"><input type="date" value={p.start_date || ''} onChange={e => edit({ start_date: e.target.value })} /></Field><Field label="Fim"><input type="date" value={p.end_date || ''} onChange={e => edit({ end_date: e.target.value })} /></Field><Field label="Meta de energia"><NumInput unit="kcal" value={target} onChange={e => { setTarget(e.target.value); setDirty(true); }} /></Field><Field label="Situação"><select value={p.status} onChange={e => edit({ status: e.target.value })}><option value="draft">Rascunho</option><option value="active">Em uso</option><option value="archived">Arquivado</option></select></Field></div></section>
-      {p.meals.map((m, i) => <section className="card meal" key={m.id}><header><input type="time" aria-label="Horário" value={m.time} onChange={e => meal(m.id, x => ({ ...x, time: e.target.value }))} /><input className="meal-name" aria-label="Nome da refeição" value={m.name} onChange={e => meal(m.id, x => ({ ...x, name: e.target.value }))} /><b>{num(mealTotals(m).kcal, 0)} kcal</b>
-        <span className="acts"><button className="icon-btn" disabled={!i} onClick={() => move(i, -1)} aria-label={`Subir ${m.name}`}><ChevronUp size={18} /></button><button className="icon-btn" disabled={i === p.meals.length - 1} onClick={() => move(i, 1)} aria-label={`Descer ${m.name}`}><ChevronDown size={18} /></button><button className="icon-btn" onClick={() => m.items.length ? setAsk(m) : edit({ meals: p.meals.filter(x => x.id !== m.id) })} aria-label={`Excluir ${m.name}`}><Trash2 size={18} /></button></span></header>
+      {p.meals.map((m, i) => !open.has(m.id) ? <button className="card meal-row" key={m.id} aria-expanded="false" onClick={() => toggle(m.id)}><span className="when"><b>{m.time ? m.time.replace(':', 'h') : ''}</b></span><span className="grow"><b>{m.name}</b><small>{m.items.length ? m.items.map(x => x.name.split(',')[0]).join(', ') : 'Toque para montar'}</small></span><strong>{num(mealTotals(m).kcal, 0)} kcal</strong><ChevronDown size={20} /></button> : <section className="card meal" key={m.id}><header><input type="time" aria-label="Horário" value={m.time} onChange={e => meal(m.id, x => ({ ...x, time: e.target.value }))} /><input className="meal-name" aria-label="Nome da refeição" value={m.name} onChange={e => meal(m.id, x => ({ ...x, name: e.target.value }))} /><b>{num(mealTotals(m).kcal, 0)} kcal</b>
+        <span className="acts"><button className="icon-btn" disabled={!i} onClick={() => move(i, -1)} aria-label={`Subir ${m.name}`}><ArrowUp size={18} /></button><button className="icon-btn" disabled={i === p.meals.length - 1} onClick={() => move(i, 1)} aria-label={`Descer ${m.name}`}><ArrowDown size={18} /></button><button className="icon-btn" onClick={() => m.items.length ? setAsk(m) : edit({ meals: p.meals.filter(x => x.id !== m.id) })} aria-label={`Excluir ${m.name}`}><Trash2 size={18} /></button><button className="icon-btn" aria-expanded="true" onClick={() => toggle(m.id)} aria-label={`Recolher ${m.name}`}><ChevronUp size={20} /></button></span></header>
         <ul className="items">{m.items.map(it => <li key={it.id}><span className="grow"><b>{it.name}</b><small>{num(itemTotals(it).kcal, 0)} kcal</small></span><input className="measure" aria-label={`Medida caseira de ${it.name}`} placeholder="Medida caseira" value={it.measure || ''} onChange={e => meal(m.id, x => ({ ...x, items: x.items.map(y => y.id === it.id ? { ...y, measure: e.target.value } : y) }))} /><GramInput item={it} onChange={g => meal(m.id, x => ({ ...x, items: x.items.map(y => y.id === it.id ? { ...y, grams: g } : y) }))} /><button className="icon-btn" aria-label={`Remover ${it.name}`} onClick={() => meal(m.id, x => ({ ...x, items: x.items.filter(y => y.id !== it.id) }))}><Trash2 size={17} /></button></li>)}</ul>
         <button className="btn small ghost" onClick={() => setAdding(m.id)}><Plus size={16} />Alimento</button>
         <textarea rows="1" aria-label={`Observações de ${m.name}`} placeholder="Substituições e observações" value={m.notes || ''} onChange={e => meal(m.id, x => ({ ...x, notes: e.target.value }))} /></section>)}
-      <button className="btn ghost wide-btn" onClick={() => edit({ meals: [...p.meals, { id: uid(), name: 'Nova refeição', time: '', notes: '', items: [] }] })}><Plus size={18} />Refeição</button>
+      <button className="btn ghost wide-btn" onClick={() => { const nid = uid(); edit({ meals: [...p.meals, { id: nid, name: 'Nova refeição', time: '', notes: '', items: [] }] }); toggle(nid); }}><Plus size={18} />Refeição</button>
       <section className="card"><Field label="Orientações para o paciente" full><textarea rows="4" value={p.guidance || ''} onChange={e => edit({ guidance: e.target.value })} /></Field></section>
     </div>
     <aside className="card result sticky"><Plate totals={t} target={goal} size={190} /><MacroList totals={t} />
@@ -72,6 +73,7 @@ export default function PlanEditor({ plan, patient, onBack }) {
       <label className="check"><input type="checkbox" checked={nutri} onChange={e => setNutri(e.target.checked)} />Mostrar calorias e macros no PDF</label>
       <button className="btn wide-btn" disabled={making} onClick={() => pdf('mealPlanPdf', { plan: p, patient, showNutrition: nutri }, 'plano-alimentar')}><FileDown size={18} />{making ? 'Gerando…' : 'Plano em PDF'}</button>
       {id && <button className="btn ghost wide-btn" onClick={() => setAsk('delete')}>Excluir plano</button>}<p className="hint">Composição: {TACO_SOURCE.split('.')[0]}.</p></aside></div>
+    <div className="dock"><div className="grow"><p><b>{num(t.kcal, 0)}</b> {goal ? `de ${num(goal, 0)} kcal` : 'kcal'}</p><MacroBar totals={t} /></div><button className="btn" disabled={busy || !dirty} onClick={store}>{busy ? 'Salvando…' : dirty ? 'Salvar plano' : 'Salvo'}</button></div>
     {adding && <AddFood onClose={() => setAdding(null)} onAdd={it => meal(adding, m => ({ ...m, items: [...m.items, it] }))} />}
     {ask === 'leave' && <Confirm title="Sair sem salvar?" text="As mudanças deste plano ainda não foram salvas." action="Sair sem salvar" onClose={() => setAsk(null)} onConfirm={async () => onBack()} />}
     {ask === 'delete' && <Confirm title="Excluir este plano?" text="O plano some do prontuário e não dá para desfazer." action="Excluir plano" onClose={() => setAsk(null)} onConfirm={async () => { await remove('meal_plans', id); say('Plano excluído'); onBack(); }} />}
