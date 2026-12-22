@@ -104,3 +104,71 @@ grant select, insert, update, delete on public.consultations to authenticated;
 grant select, insert, update, delete on public.body_assessments to authenticated;
 grant select, insert, update, delete on public.exams to authenticated;
 grant select, insert, update, delete on public.meal_plans to authenticated;
+
+
+-- ============================================================
+-- Versão 1.0: prontuário completo. Pode ser executado de novo
+-- sem apagar nem alterar registros existentes.
+-- ============================================================
+alter table public.patients add column if not exists active boolean not null default true;
+alter table public.patients add column if not exists consent_at date;
+
+alter table public.consultations add column if not exists status text not null default 'done';
+alter table public.consultations add column if not exists kind text;
+alter table public.consultations add column if not exists updated_at timestamptz not null default now();
+do $$ begin
+  alter table public.consultations add constraint consultations_status_check check (status in ('scheduled','done','canceled'));
+exception when duplicate_object then null; end $$;
+
+alter table public.body_assessments add column if not exists muscle_mass_kg numeric(6,2);
+alter table public.body_assessments add column if not exists circumferences jsonb not null default '{}'::jsonb;
+alter table public.body_assessments add column if not exists skinfolds jsonb not null default '{}'::jsonb;
+alter table public.body_assessments add column if not exists body_fat_method text;
+
+alter table public.meal_plans add column if not exists guidance text;
+
+create table if not exists public.energy_calculations (
+ id uuid primary key default gen_random_uuid(), owner_id uuid not null references auth.users(id) on delete cascade,
+ patient_id uuid not null references public.patients(id) on delete cascade,
+ calculated_at date not null default current_date, inputs jsonb not null default '{}'::jsonb, results jsonb not null default '{}'::jsonb,
+ created_at timestamptz not null default now()
+);
+create table if not exists public.professional_profiles (
+ owner_id uuid primary key references auth.users(id) on delete cascade,
+ full_name text, crn text, phone text, email text, address text, updated_at timestamptz not null default now()
+);
+create index if not exists energy_calculations_patient_idx on public.energy_calculations(patient_id, calculated_at desc);
+create index if not exists consultations_owner_date_idx on public.consultations(owner_id, occurred_at desc);
+
+drop trigger if exists energy_calculations_patient_owner on public.energy_calculations;
+create trigger energy_calculations_patient_owner before insert or update on public.energy_calculations for each row execute function public.check_patient_owner();
+drop trigger if exists consultations_set_updated_at on public.consultations;
+create trigger consultations_set_updated_at before update on public.consultations for each row execute function public.set_updated_at();
+drop trigger if exists professional_profiles_set_updated_at on public.professional_profiles;
+create trigger professional_profiles_set_updated_at before update on public.professional_profiles for each row execute function public.set_updated_at();
+
+alter table public.energy_calculations enable row level security;
+alter table public.professional_profiles enable row level security;
+drop policy if exists energy_calculations_owner_only on public.energy_calculations;
+create policy energy_calculations_owner_only on public.energy_calculations for all to authenticated using((select auth.uid())=owner_id) with check((select auth.uid())=owner_id);
+drop policy if exists professional_profiles_owner_only on public.professional_profiles;
+create policy professional_profiles_owner_only on public.professional_profiles for all to authenticated using((select auth.uid())=owner_id) with check((select auth.uid())=owner_id);
+
+grant select, insert, update, delete on public.energy_calculations to authenticated;
+grant select, insert, update, delete on public.professional_profiles to authenticated;
+
+-- Visitantes sem login não têm acesso a nenhuma tabela.
+revoke all on public.patients, public.consultations, public.body_assessments, public.exams,
+  public.meal_plans, public.energy_calculations, public.professional_profiles from anon;
+revoke execute on function public.check_patient_owner() from public, anon, authenticated;
+
+-- Arquivos de exames: bucket privado; cada conta só acessa a própria pasta.
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('exams', 'exams', false, 10485760, array['application/pdf','image/jpeg','image/png','image/webp'])
+on conflict (id) do update set public = false, file_size_limit = excluded.file_size_limit, allowed_mime_types = excluded.allowed_mime_types;
+drop policy if exists exams_files_select on storage.objects;
+create policy exams_files_select on storage.objects for select to authenticated using (bucket_id = 'exams' and (storage.foldername(name))[1] = (select auth.uid())::text);
+drop policy if exists exams_files_insert on storage.objects;
+create policy exams_files_insert on storage.objects for insert to authenticated with check (bucket_id = 'exams' and (storage.foldername(name))[1] = (select auth.uid())::text);
+drop policy if exists exams_files_delete on storage.objects;
+create policy exams_files_delete on storage.objects for delete to authenticated using (bucket_id = 'exams' and (storage.foldername(name))[1] = (select auth.uid())::text);

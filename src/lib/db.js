@@ -1,0 +1,62 @@
+import { supabase } from './supabase';
+import { demoTables } from './demo';
+
+export const isDemo = import.meta.env.VITE_DEMO === '1';
+export const TABLES = ['patients', 'consultations', 'body_assessments', 'exams', 'meal_plans', 'energy_calculations'];
+const uid = () => crypto.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+const MAX_FILE = 10 * 1024 * 1024;
+const TYPES = { 'application/pdf': 'pdf', 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
+
+export function checkFile(file) {
+  if (!TYPES[file.type]) return 'Use um arquivo PDF, JPG, PNG ou WebP.';
+  if (file.size > MAX_FILE) return 'O arquivo passa de 10 MB.';
+  return '';
+}
+
+function supabaseDb(ownerId) {
+  const must = ({ data, error }) => { if (error) throw error; return data; };
+  return {
+    async list(table) {
+      const all = [];
+      for (let from = 0; ; from += 1000) {
+        const rows = must(await supabase.from(table).select('*').order('id').range(from, from + 999));
+        all.push(...rows);
+        if (rows.length < 1000) return all;
+      }
+    },
+    async insert(table, row) { return must(await supabase.from(table).insert({ ...row, owner_id: ownerId }).select().single()); },
+    async update(table, id, row) { return must(await supabase.from(table).update(row).eq('id', id).select().single()); },
+    async remove(table, id) { must(await supabase.from(table).delete().eq('id', id)); },
+    async getProfile() { return must(await supabase.from('professional_profiles').select('*').maybeSingle()) || {}; },
+    async saveProfile(p) { return must(await supabase.from('professional_profiles').upsert({ ...p, owner_id: ownerId }).select().single()); },
+    async upload(patientId, file) {
+      const path = `${ownerId}/${patientId}/${uid()}.${TYPES[file.type]}`;
+      must(await supabase.storage.from('exams').upload(path, file, { contentType: file.type }));
+      return path;
+    },
+    async fileUrl(path) { return must(await supabase.storage.from('exams').createSignedUrl(path, 120)).signedUrl; },
+    async removeFiles(paths) { if (paths.length) must(await supabase.storage.from('exams').remove(paths)); },
+  };
+}
+
+function demoDb() {
+  const t = demoTables();
+  const files = new Map();
+  const clone = v => JSON.parse(JSON.stringify(v));
+  return {
+    async list(table) { return clone(t[table]); },
+    async insert(table, row) { const r = { id: uid(), created_at: new Date().toISOString(), ...clone(row) }; t[table].push(r); return clone(r); },
+    async update(table, id, row) { const r = t[table].find(x => x.id === id); Object.assign(r, clone(row)); return clone(r); },
+    async remove(table, id) {
+      t[table] = t[table].filter(x => x.id !== id);
+      if (table === 'patients') TABLES.slice(1).forEach(k => { t[k] = t[k].filter(x => x.patient_id !== id); });
+    },
+    async getProfile() { return clone(t.profile); },
+    async saveProfile(p) { t.profile = clone(p); return clone(p); },
+    async upload(_p, file) { const k = uid(); files.set(k, URL.createObjectURL(file)); return k; },
+    async fileUrl(k) { return files.get(k) || null; },
+    async removeFiles(ps) { ps.forEach(p => files.delete(p)); },
+  };
+}
+
+export const createDb = ownerId => isDemo ? demoDb() : supabaseDb(ownerId);

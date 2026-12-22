@@ -2,11 +2,13 @@
 
 Sistema web de gestão nutricional clínica, pensado para uso individual por uma nutricionista.
 
-## Estado atual
+## Módulos
 
-**Versão 0.2 — primeiro fluxo funcional implementado no código.** Inclui tela de login com Supabase Auth, sessão persistente, listagem e cadastro de pacientes, busca por nome, campos de contato/objetivos/alergias/restrições/observações, isolamento de registros por usuário com RLS e calculadora nutricional de apoio.
+Painel, cadastro de pacientes, agenda, consultas e anamnese, avaliação antropométrica com gráficos, exames com anexos, calculadora (TMB/GEB, GET, VET, IMC e macros), Tabela TACO, planos alimentares e PDFs.
 
-**Atenção:** o código foi enviado ao GitHub, mas ainda depende de configuração do projeto Supabase, variáveis de ambiente e testes de execução. Não inserir dados reais de pacientes até concluir essa configuração e validar a segurança.
+Fórmulas: Mifflin-St Jeor, Harris-Benedict revisada, Jackson-Pollock 3 e 7 dobras com Siri. IMC: OMS para adultos e Lipschitz a partir de 60 anos. São apoio à decisão; a conduta é da nutricionista.
+
+Composição dos alimentos: Tabela Brasileira de Composição de Alimentos (TACO), 4ª edição revisada e ampliada, NEPA/UNICAMP, 2011.
 
 ## Configuração
 
@@ -33,14 +35,11 @@ cp .env.example .env
 npm run dev
 ```
 
-## Próximas entregas
+## Comandos
 
-- Prontuário e anamnese estruturada por consulta.
-- Avaliações antropométricas e gráficos longitudinais.
-- Exames e armazenamento privado de anexos.
-- Planejamento alimentar, composição nutricional e integração licenciada/atribuída da TACO.
-- Exportação de plano alimentar e relatórios em PDF.
-- Testes automatizados, acessibilidade e revisão de segurança.
+- `npm test`: testes dos cálculos
+- `npm run build`: versão real, com Supabase
+- `npm run build:demo`: página única com pacientes fictícios, sem banco
 
 ## Segurança e LGPD
 

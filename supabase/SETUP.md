@@ -18,28 +18,23 @@ O script cria as tabelas iniciais, ativa RLS, aplica políticas para que cada co
 
 ## 3. Criar o acesso da nutricionista
 
-No Supabase, abra **Authentication → Users → Add user** e crie o usuário com o e-mail da nutricionista. Não habilite cadastro público no frontend. Use uma senha forte e guarde-a em local seguro.
+1. Em **Authentication → Users → Add user**, crie o usuário com o e-mail da nutricionista e uma senha forte.
+2. Em **Authentication → Sign In / Providers**, desative **Allow new users to sign up**. Sem isso, qualquer pessoa poderia criar uma conta no sistema (ela não veria os seus dados, mas ocuparia o banco).
+3. Em **Authentication → URL Configuration**, coloque o endereço do site em **Site URL** e em **Redirect URLs**. É o que faz funcionar o link de "Esqueci minha senha".
 
 ## 4. Copiar as credenciais públicas
 
-Em **Project Settings → API** (ou **API Keys**, conforme a versão do painel), copie:
-- Project URL
-- A chave pública **anon** / **publishable**
+Em **Project Settings → API Keys**, copie a Project URL e a chave **publishable** (ou **anon**).
 
-Não copie nem compartilhe a chave `service_role` / secret. Ela nunca deve ir para o navegador, GitHub ou variáveis `VITE_*`.
+Nunca copie a chave `service_role` / secret para o GitHub, o navegador ou variáveis `VITE_*`.
 
-## 5. Configurar o ambiente da aplicação
+## 5. Publicar no GitHub Pages
 
-Na Vercel, abra o projeto do NutriQuali → **Settings → Environment Variables** e crie:
+1. No repositório: **Settings → Secrets and variables → Actions → New repository secret**. Crie `VITE_SUPABASE_URL` e `VITE_SUPABASE_ANON_KEY`.
+2. Em **Settings → Pages**, escolha **Source: GitHub Actions**. Em conta gratuita, o Pages só funciona com repositório público.
+3. Em **Actions**, rode **Deploy NutriQuali to GitHub Pages**.
 
-| Nome | Valor |
-|---|---|
-| `VITE_SUPABASE_URL` | Project URL |
-| `VITE_SUPABASE_ANON_KEY` | chave anon/public |
-
-Aplique para Production, Preview e Development conforme necessário. Depois faça um novo deploy.
-
-Para rodar localmente, copie `.env.example` para `.env`, preencha as mesmas duas variáveis e execute `npm install` e `npm run dev`.
+Para rodar no computador, copie `.env.example` para `.env`, preencha as duas variáveis e execute `npm install` e `npm run dev`.
 
 ## 6. Teste inicial
 
@@ -51,7 +46,7 @@ Para rodar localmente, copie `.env.example` para `.env`, preencha as mesmas duas
 
 ## Limites importantes
 
-- O SQL atual cobre a estrutura inicial de pacientes, consultas, avaliações corporais, exames e planos alimentares. Nem todos esses módulos estão implementados na interface ainda.
-- Upload de exames ainda exige configurar um bucket privado e políticas específicas de Storage.
+- O bucket privado `exams` é criado pelo próprio `schema.sql`; cada conta só acessa a própria pasta.
+- O arquivo `test_rls.sql` é só para teste em banco local. Não execute no Supabase.
 - Não use dados reais de pacientes até concluir testes de acesso, backups, privacidade e revisão LGPD.
-- O schema é uma base técnica inicial, não uma certificação de conformidade ou auditoria de segurança.
+- O projeto gratuito do Supabase é pausado depois de um período sem uso e não inclui backup automático. Use **Ajustes → Baixar cópia**.
