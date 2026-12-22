@@ -38,10 +38,10 @@ function Shell({ email, onLogin }) {
     if (!data) return <p className="loading" role="status">Carregando seus registros…</p>;
     if (r.page === 'pacientes' && r.id) return <PatientDetail id={r.id} tab={r.tab} go={go} />;
     const props = { go, startNew: r.tab === 'novo' };
-    return { inicio: <Dashboard {...props} />, pacientes: <Patients {...props} />, agenda: <Agenda {...props} />, alimentos: <Foods />, calculadora: <Calculator go={go} />, ajustes: <Settings email={email} onSignOut={onLogin || (() => supabase.auth.signOut())} /> }[r.page];
+    return { inicio: <Dashboard {...props} />, pacientes: <Patients {...props} />, agenda: <Agenda {...props} />, alimentos: <Foods />, calculadora: <Calculator go={go} />, ajustes: <Settings go={go} email={email} onSignOut={onLogin || (() => supabase.auth.signOut())} /> }[r.page];
   };
   return <div className="shell"><aside><Pattern scale={.8} /><Brand /><nav aria-label="Principal">{NAV.map(([k, l, I]) => <button key={k} aria-current={r.page === k ? 'page' : undefined} onClick={() => go(k)}><I size={21} /><span>{l}</span></button>)}</nav></aside>
-    <main>{isDemo && <p className="demo">Demonstração: nada fica salvo</p>}<div key={r.page} className="view">{view()}</div></main>
+    <main>{isDemo && <p className="demo">Versão de teste: salva só neste aparelho</p>}<div key={r.page} className="view">{view()}</div></main>
     {pending && <Confirm title="Sair sem salvar?" text="As mudanças deste plano ainda não foram salvas." action="Sair sem salvar" onClose={() => setPending(null)} onConfirm={async () => { guard.dirty = false; go(...pending); }} />}
     <div className="toast-area" role="status" aria-live="polite">{toast && <div className="toast">{toast}</div>}</div></div>;
 }
@@ -63,7 +63,7 @@ function Auth({ recovery, onDone }) {
   return <div className="auth"><div className="auth-art"><Pattern /><Brand /><h1>O consultório inteiro em um só lugar.</h1></div><form onSubmit={submit} noValidate={isDemo}><h2>{{ login: 'Entrar', forgot: 'Recuperar acesso', new: 'Criar nova senha' }[mode]}</h2>
     {mode !== 'new' && <Field label="E-mail"><input type="email" required autoComplete="username" value={email} onChange={e => setEmail(e.target.value)} /></Field>}
     {mode !== 'forgot' && <Field label={mode === 'new' ? 'Nova senha' : 'Senha'}><input type="password" required autoComplete={mode === 'new' ? 'new-password' : 'current-password'} value={pw} onChange={e => setPw(e.target.value)} /></Field>}
-    {isDemo && mode === 'login' && <p className="hint">Na demonstração, é só tocar em Entrar.</p>}{msg && <p className="alert" role="alert">{msg}</p>}<button className="btn wide-btn" disabled={busy}>{busy ? 'Aguarde…' : { login: 'Entrar', forgot: 'Enviar link', new: 'Salvar senha' }[mode]}</button>
+    {isDemo && mode === 'login' && <p className="hint">Na versão de teste, é só tocar em Entrar.</p>}{msg && <p className="alert" role="alert">{msg}</p>}<button className="btn wide-btn" disabled={busy}>{busy ? 'Aguarde…' : { login: 'Entrar', forgot: 'Enviar link', new: 'Salvar senha' }[mode]}</button>
     {mode !== 'new' && <button type="button" className="inline" onClick={() => { setMode(mode === 'login' ? 'forgot' : 'login'); setMsg(''); }}>{mode === 'login' ? 'Esqueci minha senha' : 'Voltar para o login'}</button>}</form></div>;
 }
 

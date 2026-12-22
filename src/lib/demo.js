@@ -1,4 +1,4 @@
-// Pacientes fictícios usados só no modo de demonstração (VITE_DEMO=1).
+// Pacientes fictícios, usados só nos testes das telas (npm run build:amostra).
 import { isoDate } from './format';
 import { FOODS, per100 } from './taco';
 

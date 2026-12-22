@@ -23,7 +23,7 @@ export default function ConsultationForm({ consultation: c, patientId, mode, onC
     say(rec ? 'Consulta registrada' : 'Consulta agendada');
   }
   return <FormModal title={rec ? 'Registrar consulta' : c ? 'Alterar agendamento' : 'Agendar consulta'} onClose={onClose} onSubmit={submit} wide={rec} submit={rec ? 'Salvar consulta' : 'Salvar'}><div className="form">
-    {!patientId && !c && <Field label="Paciente" full><select {...set('patient_id')}><option value="">Escolha</option>{data.patients.filter(p => p.active).sort((a, b) => a.full_name.localeCompare(b.full_name)).map(p => <option key={p.id} value={p.id}>{p.full_name}</option>)}</select></Field>}
+    {!patientId && !c && <Field label="Paciente" full hint={data.patients.some(p => p.active) ? null : 'Cadastre um paciente antes de agendar.'}><select {...set('patient_id')}><option value="">Escolha</option>{data.patients.filter(p => p.active).sort((a, b) => a.full_name.localeCompare(b.full_name)).map(p => <option key={p.id} value={p.id}>{p.full_name}</option>)}</select></Field>}
     <Field label="Data"><input type="date" {...set('date')} /></Field><Field label="Horário"><input type="time" {...set('time')} /></Field>
     <Field label="Tipo" full><select {...set('kind')}><option value="">Consulta</option>{['Primeira consulta', 'Retorno', 'Avaliação física', 'Online', 'Alta'].map(k => <option key={k}>{k}</option>)}</select></Field>
     {rec && <>{box('complaint')}{GROUPS.map(([t, ks]) => <Group key={t} title={t} filled={ks.filter(k => f.anamnesis[k]?.trim()).length}>{ks.map(box)}</Group>)}</>}

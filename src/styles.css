@@ -84,3 +84,4 @@ aside:not(.card) .pattern{display:none}aside:not(.card) .pattern .blob{fill:none
 .card-head{display:flex;align-items:center;gap:10px}.card-head h2{flex:1}.card-head .inline{padding:0}.care .food{margin:0 2px}
 .counts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.counts dd{font-size:1.65rem;font-weight:800;letter-spacing:-.02em;line-height:1.1}.counts dt{font-size:.86rem;line-height:1.25}
 @media(min-width:640px){.tiles{gap:14px}.tiles button{display:flex;align-items:center;justify-content:center;gap:12px;font-size:1rem;padding:12px}}
+.welcome{justify-items:center;text-align:center;padding:30px 22px;gap:12px}.welcome p{max-width:44ch;color:var(--muted)}.welcome h2{font-size:1.35rem}.btn+.danger-text{margin-top:4px}

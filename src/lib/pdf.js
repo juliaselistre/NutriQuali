@@ -53,7 +53,7 @@ function finish(s, profile, note) {
   for (let i = 1; i <= n; i++) {
     doc.setPage(i); doc.setDrawColor(234, 223, 217).setLineWidth(.2).line(M, 283, W - M, 283);
     doc.setFont('helvetica', 'normal').setFontSize(8).setTextColor(...MUTED);
-    doc.text(doc.splitTextToSize([isDemo && 'DEMONSTRAÇÃO - DADOS FICTÍCIOS', contact, note].filter(Boolean).join('\n'), 155).slice(0, 3), M, 287);
+    doc.text(doc.splitTextToSize([isDemo && 'VERSÃO DE TESTE', contact, note].filter(Boolean).join('\n'), 155).slice(0, 3), M, 287);
     doc.text(`${i} de ${n}`, W - M, 287, { align: 'right' });
   }
   return doc;
