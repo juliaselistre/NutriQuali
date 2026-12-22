@@ -3,6 +3,7 @@ import autoTable from 'jspdf-autotable';
 import { ageFrom, fmtDate, isoDate, num, SEX, byDate, fold } from './format';
 import { calculateBmi, classifyBmi, mealTotals, planTotals, macroShare, SKINFOLDS, waistHipRatio } from './nutrition';
 import { TACO_SOURCE } from './taco';
+import { swapGrams } from './swaps';
 import { evaluate, STATUS } from './exams';
 import { isDemo } from './db';
 
@@ -81,9 +82,10 @@ export function mealPlanPdf({ plan, patient, profile, showNutrition }) {
   if (showNutrition) table(s, ['Energia', 'Proteínas', 'Carboidratos', 'Gorduras', 'Fibras'], [[`${num(t.kcal, 0)} kcal`, `${num(t.p, 0)} g (${num(sh.p, 0)}%)`, `${num(t.c, 0)} g (${num(sh.c, 0)}%)`, `${num(t.f, 0)} g (${num(sh.f, 0)}%)`, `${num(t.fiber, 0)} g`]]);
   plan.meals.forEach(m => {
     room(s, 26); heading(s, `${m.time ? `${m.time.replace(':', 'h')}   ` : ''}${m.name}${showNutrition ? `   (${num(mealTotals(m).kcal, 0)} kcal)` : ''}`);
-    if (m.items.length) table(s, null, m.items.map(i => [i.name, i.measure || '', `${num(i.grams)} g`]), { columnStyles: { 1: { cellWidth: 50 }, 2: { cellWidth: 24, halign: 'right' } } });
+    if (m.items.length) table(s, null, m.items.flatMap(i => [[i.name, i.measure || '', `${num(i.grams)} g`], ...(i.subs || []).map(x => [{ content: `ou  ${x.name}`, styles: { textColor: MUTED, cellPadding: { top: 1.2, bottom: 1.2, left: 7, right: 2.5 } } }, { content: x.measure || '', styles: { textColor: MUTED } }, { content: `${num(swapGrams(i, x))} g`, styles: { textColor: MUTED } }])]), { columnStyles: { 1: { cellWidth: 50 }, 2: { cellWidth: 24, halign: 'right' } } });
     if (m.notes) { s.y -= 3; para(s, m.notes); }
   });
+  if (plan.meals.some(m => m.items.some(i => i.subs?.length))) para(s, 'Onde aparece "ou", escolha apenas uma das opções, na quantidade indicada.');
   if (plan.guidance) { heading(s, 'Orientações'); para(s, plan.guidance); }
   if (patient.allergies) { heading(s, 'Alergias registradas'); para(s, patient.allergies); }
   return finish(s, profile, showNutrition ? `Composição: ${TACO_SOURCE}` : '');
