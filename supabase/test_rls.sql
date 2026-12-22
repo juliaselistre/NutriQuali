@@ -11,22 +11,22 @@ grant usage on schema auth, storage to authenticated, anon; grant all on storage
 \ir schema.sql
 insert into auth.users values ('00000000-0000-0000-0000-00000000000a'),('00000000-0000-0000-0000-00000000000b');
 set role authenticated; set test.uid = '00000000-0000-0000-0000-00000000000a';
-insert into patients(id,owner_id,full_name) values ('00000000-0000-0000-0000-0000000000a1',auth.uid(),'A');
-insert into consultations(owner_id,patient_id) values (auth.uid(),'00000000-0000-0000-0000-0000000000a1');
-insert into body_assessments(owner_id,patient_id,circumferences) values (auth.uid(),'00000000-0000-0000-0000-0000000000a1','{"arm":30}');
-insert into energy_calculations(owner_id,patient_id) values (auth.uid(),'00000000-0000-0000-0000-0000000000a1');
-insert into professional_profiles(owner_id,full_name) values (auth.uid(),'A');
-insert into storage.objects(bucket_id,name) values ('exams', auth.uid()||'/p/x.pdf');
+insert into public.nutri_patients(id,owner_id,full_name) values ('00000000-0000-0000-0000-0000000000a1',auth.uid(),'A');
+insert into public.nutri_consultations(owner_id,patient_id) values (auth.uid(),'00000000-0000-0000-0000-0000000000a1');
+insert into public.nutri_body_assessments(owner_id,patient_id,circumferences) values (auth.uid(),'00000000-0000-0000-0000-0000000000a1','{"arm":30}');
+insert into public.nutri_energy_calculations(owner_id,patient_id) values (auth.uid(),'00000000-0000-0000-0000-0000000000a1');
+insert into public.nutri_professional_profiles(owner_id,full_name) values (auth.uid(),'A');
+insert into storage.objects(bucket_id,name) values ('nutri-exams', auth.uid()||'/p/x.pdf');
 set test.uid = '00000000-0000-0000-0000-00000000000b';
 do $$ declare t text; n int; begin
-  foreach t in array array['public.patients','public.consultations','public.body_assessments','public.energy_calculations','public.professional_profiles','storage.objects'] loop
+  foreach t in array array['public.nutri_patients','public.nutri_consultations','public.nutri_body_assessments','public.nutri_energy_calculations','public.nutri_professional_profiles','storage.objects'] loop
     execute 'select count(*) from '||t into n; if n<>0 then raise exception 'VAZOU: %', t; end if; end loop;
-  update patients set full_name='x'; get diagnostics n = row_count; if n<>0 then raise exception 'alterou de outra conta'; end if;
-  delete from patients; get diagnostics n = row_count; if n<>0 then raise exception 'apagou de outra conta'; end if;
-  begin insert into consultations(owner_id,patient_id) values (auth.uid(),'00000000-0000-0000-0000-0000000000a1'); raise exception 'FALHA vinculo'; exception when raise_exception then if sqlerrm='FALHA vinculo' then raise; end if; end;
-  begin insert into patients(owner_id,full_name) values ('00000000-0000-0000-0000-00000000000a','x'); raise exception 'FALHA dono'; exception when insufficient_privilege then null; end;
-  begin insert into storage.objects(bucket_id,name) values ('exams','00000000-0000-0000-0000-00000000000a/p/y.pdf'); raise exception 'FALHA arquivo'; exception when insufficient_privilege then null; end;
+  update public.nutri_patients set full_name='x'; get diagnostics n = row_count; if n<>0 then raise exception 'alterou de outra conta'; end if;
+  delete from public.nutri_patients; get diagnostics n = row_count; if n<>0 then raise exception 'apagou de outra conta'; end if;
+  begin insert into public.nutri_consultations(owner_id,patient_id) values (auth.uid(),'00000000-0000-0000-0000-0000000000a1'); raise exception 'FALHA vinculo'; exception when raise_exception then if sqlerrm='FALHA vinculo' then raise; end if; end;
+  begin insert into public.nutri_patients(owner_id,full_name) values ('00000000-0000-0000-0000-00000000000a','x'); raise exception 'FALHA dono'; exception when insufficient_privilege then null; end;
+  begin insert into storage.objects(bucket_id,name) values ('nutri-exams','00000000-0000-0000-0000-00000000000a/p/y.pdf'); raise exception 'FALHA arquivo'; exception when insufficient_privilege then null; end;
 end $$;
 reset role; set role anon;
-do $$ begin perform 1 from public.patients; raise exception 'FALHA anon'; exception when insufficient_privilege then null; end $$;
+do $$ begin perform 1 from public.nutri_patients; raise exception 'FALHA anon'; exception when insufficient_privilege then null; end $$;
 reset role; select 'ISOLAMENTO OK' as resultado;

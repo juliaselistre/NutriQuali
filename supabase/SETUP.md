@@ -2,39 +2,30 @@
 
 Este guia conecta o frontend ao projeto Supabase. O projeto Supabase não pode ser configurado apenas pelo GitHub: é necessário executar o SQL e cadastrar as credenciais no painel da própria conta.
 
-## 1. Conferir o projeto
+## 1. Projeto
 
-No painel Supabase, abra o projeto **NutriQuali**. Confirme que o status está **Healthy**.
+O NutriQuali usa o mesmo projeto Supabase da **Pedra da Lua**. Todas as tabelas dele começam com `nutri_` e os arquivos ficam no bucket privado `nutri-exams`. Não altere as tabelas `pedra_lua_*`, `Clientes`, `Vendas` e `Produtos da Venda`: são do outro sistema.
 
-## 2. Criar as tabelas
+## 2. Tabelas
 
-1. Abra o menu do projeto e entre em **SQL Editor**.
-2. Crie uma nova consulta.
-3. No GitHub, abra `supabase/schema.sql` e copie o arquivo inteiro.
-4. Cole no SQL Editor e execute com **Run**.
-5. Se aparecer erro, pare e revise a mensagem antes de tentar novamente.
-
-O script cria as tabelas iniciais, ativa RLS, aplica políticas para que cada conta veja apenas seus próprios registros e configura os relacionamentos de propriedade.
+Já foram criadas a partir de `supabase/schema.sql`. O arquivo pode ser executado de novo sem apagar dados.
 
 ## 3. Criar o acesso da nutricionista
 
 1. Em **Authentication → Users → Add user**, crie o usuário com o e-mail da nutricionista e uma senha forte.
 2. Em **Authentication → Sign In / Providers**, desative **Allow new users to sign up**. Sem isso, qualquer pessoa poderia criar uma conta no sistema (ela não veria os seus dados, mas ocuparia o banco).
-3. Em **Authentication → URL Configuration**, coloque o endereço do site em **Site URL** e em **Redirect URLs**. É o que faz funcionar o link de "Esqueci minha senha".
+3. Em **Authentication → URL Configuration**, acrescente o endereço do site em **Redirect URLs**. Não troque o **Site URL**, que é da Pedra da Lua. É o que faz funcionar o link de "Esqueci minha senha".
 
-## 4. Copiar as credenciais públicas
+## 4. Credenciais
 
-Em **Project Settings → API Keys**, copie a Project URL e a chave **publishable** (ou **anon**).
-
-Nunca copie a chave `service_role` / secret para o GitHub, o navegador ou variáveis `VITE_*`.
+O endereço e a chave **publishable** já estão em `.env.production`. Nunca coloque a chave `service_role` / secret no GitHub ou no navegador.
 
 ## 5. Publicar no GitHub Pages
 
-1. No repositório: **Settings → Secrets and variables → Actions → New repository secret**. Crie `VITE_SUPABASE_URL` e `VITE_SUPABASE_ANON_KEY`.
-2. Em **Settings → Pages**, escolha **Source: GitHub Actions**. Em conta gratuita, o Pages só funciona com repositório público.
-3. Em **Actions**, rode **Deploy NutriQuali to GitHub Pages**.
+1. Em **Settings → Pages**, escolha **Source: GitHub Actions**. Em conta gratuita, o Pages só funciona com repositório público.
+2. Em **Actions**, rode **Deploy NutriQuali to GitHub Pages**.
 
-Para rodar no computador, copie `.env.example` para `.env`, preencha as duas variáveis e execute `npm install` e `npm run dev`.
+Para rodar no computador, execute `npm install` e `npm run dev`.
 
 ## 6. Teste inicial
 
@@ -46,7 +37,7 @@ Para rodar no computador, copie `.env.example` para `.env`, preencha as duas var
 
 ## Limites importantes
 
-- O bucket privado `exams` é criado pelo próprio `schema.sql`; cada conta só acessa a própria pasta.
+- O bucket privado `nutri-exams` é criado pelo próprio `schema.sql`; cada conta só acessa a própria pasta.
 - O arquivo `test_rls.sql` é só para teste em banco local. Não execute no Supabase.
 - Não use dados reais de pacientes até concluir testes de acesso, backups, privacidade e revisão LGPD.
 - O projeto gratuito do Supabase é pausado depois de um período sem uso e não inclui backup automático. Use **Ajustes → Baixar cópia**.

@@ -13,29 +13,30 @@ export function checkFile(file) {
   return '';
 }
 
+// O projeto Supabase é dividido com outro sistema; as tabelas deste levam o prefixo nutri_.
 function supabaseDb(ownerId) {
   const must = ({ data, error }) => { if (error) throw error; return data; };
   return {
     async list(table) {
       const all = [];
       for (let from = 0; ; from += 1000) {
-        const rows = must(await supabase.from(table).select('*').order('id').range(from, from + 999));
+        const rows = must(await supabase.from(`nutri_${table}`).select('*').order('id').range(from, from + 999));
         all.push(...rows);
         if (rows.length < 1000) return all;
       }
     },
-    async insert(table, row) { return must(await supabase.from(table).insert({ ...row, owner_id: ownerId }).select().single()); },
-    async update(table, id, row) { return must(await supabase.from(table).update(row).eq('id', id).select().single()); },
-    async remove(table, id) { must(await supabase.from(table).delete().eq('id', id)); },
-    async getProfile() { return must(await supabase.from('professional_profiles').select('*').maybeSingle()) || {}; },
-    async saveProfile(p) { return must(await supabase.from('professional_profiles').upsert({ ...p, owner_id: ownerId }).select().single()); },
+    async insert(table, row) { return must(await supabase.from(`nutri_${table}`).insert({ ...row, owner_id: ownerId }).select().single()); },
+    async update(table, id, row) { return must(await supabase.from(`nutri_${table}`).update(row).eq('id', id).select().single()); },
+    async remove(table, id) { must(await supabase.from(`nutri_${table}`).delete().eq('id', id)); },
+    async getProfile() { return must(await supabase.from('nutri_professional_profiles').select('*').maybeSingle()) || {}; },
+    async saveProfile(p) { return must(await supabase.from('nutri_professional_profiles').upsert({ ...p, owner_id: ownerId }).select().single()); },
     async upload(patientId, file) {
       const path = `${ownerId}/${patientId}/${uid()}.${TYPES[file.type]}`;
-      must(await supabase.storage.from('exams').upload(path, file, { contentType: file.type }));
+      must(await supabase.storage.from('nutri-exams').upload(path, file, { contentType: file.type }));
       return path;
     },
-    async fileUrl(path) { return must(await supabase.storage.from('exams').createSignedUrl(path, 120)).signedUrl; },
-    async removeFiles(paths) { if (paths.length) must(await supabase.storage.from('exams').remove(paths)); },
+    async fileUrl(path) { return must(await supabase.storage.from('nutri-exams').createSignedUrl(path, 120)).signedUrl; },
+    async removeFiles(paths) { if (paths.length) must(await supabase.storage.from('nutri-exams').remove(paths)); },
   };
 }
 
