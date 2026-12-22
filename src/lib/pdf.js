@@ -5,18 +5,17 @@ import { calculateBmi, classifyBmi, mealTotals, planTotals, macroShare, SKINFOLD
 import { TACO_SOURCE } from './taco';
 import { isDemo } from './db';
 
-const DARK = [74, 86, 55], INK = [47, 52, 38], MUTED = [102, 106, 89], SOFT = [247, 240, 236], MANGO = [246, 176, 187];
+const DARK = [74, 86, 55], INK = [47, 52, 38], MUTED = [102, 106, 89], SOFT = [247, 240, 236], ROSE = [246, 176, 187];
 const M = 16, W = 210, BOTTOM = 278;
 
 function start(title, patient, profile) {
   const doc = new jsPDF({ unit: 'mm', format: 'a4' });
   doc.setProperties({ title });
-  doc.setFillColor(...DARK).rect(0, 0, W, 34, 'F');
-  doc.setFillColor(...MANGO).circle(W - M - 5, 17, 5, 'F');
-  doc.setTextColor(255).setFont('helvetica', 'bold').setFontSize(18).text(title, M, 16);
+  doc.setDrawColor(...ROSE).setLineWidth(.6).line(M, 30, W - M, 30);
+  doc.setTextColor(...DARK).setFont('helvetica', 'bold').setFontSize(18).text(title, M, 16);
   const who = [profile.full_name, profile.crn && `CRN ${profile.crn}`].filter(Boolean).join('  |  ');
-  doc.setFont('helvetica', 'normal').setFontSize(10).text(who || 'NutriQuali', M, 24);
-  let y = 44;
+  doc.setFont('helvetica', 'normal').setFontSize(10).setTextColor(...MUTED).text(who || 'NutriQuali', M, 24);
+  let y = 40;
   if (patient) {
     doc.setTextColor(...INK).setFont('helvetica', 'bold').setFontSize(13).text(doc.splitTextToSize(patient.full_name, 120)[0], M, y);
     const age = ageFrom(patient.birth_date);

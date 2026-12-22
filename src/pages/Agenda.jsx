@@ -1,4 +1,3 @@
-import { Food } from '../components/Foods';
 import { useState } from 'react';
 import { CalendarPlus } from 'lucide-react';
 import { useStore } from '../lib/store';
@@ -13,7 +12,7 @@ export default function Agenda({ go, startNew }) {
   const list = tab === 'proximas' ? sched.filter(c => day(c) >= today) : tab === 'pendentes' ? sched.filter(c => day(c) < today) : data.consultations.filter(c => c.status === 'done').sort(byDate('occurred_at')).reverse().slice(0, 100);
   const pend = sched.filter(c => day(c) < today).length, groups = [...new Set(list.map(day))];
   return <>
-    <div className="page-head"><Food name="limao" size={54} /><h1>Agenda</h1><button className="btn" onClick={() => setForm({ mode: 'schedule' })}><CalendarPlus size={18} />Agendar</button></div>
+    <div className="page-head"><h1>Agenda</h1><button className="btn" onClick={() => setForm({ mode: 'schedule' })}><CalendarPlus size={18} />Agendar</button></div>
     <div className="toolbar"><div className="seg" role="group" aria-label="Mostrar">{[['proximas', 'Próximas'], ['pendentes', `Sem registro${pend ? ` (${pend})` : ''}`], ['feitas', 'Realizadas']].map(([k, l]) => <button key={k} aria-pressed={tab === k} onClick={() => setTab(k)}>{l}</button>)}</div></div>
     {groups.length ? groups.map(d => <section className="card day" key={d}><h2>{d === today ? 'Hoje, ' : ''}{toDate(d).toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' })}</h2>
       <ul className="list">{list.filter(c => day(c) === d).map(c => <li key={c.id}><span className="when"><b>{fmtTime(c.occurred_at)}</b></span><button className="link grow" onClick={() => go('pacientes', c.patient_id, 'consultas')}>{patient(c.patient_id)}<small>{c.kind || 'Consulta'}</small></button>

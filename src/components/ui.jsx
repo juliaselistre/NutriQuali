@@ -67,7 +67,7 @@ export function Confirm({ title, text, action, onConfirm, onClose }) {
     <footer><span className="grow" /><button className="btn ghost" onClick={onClose}>Cancelar</button><button className="btn danger" disabled={busy} onClick={go}>{action}</button></footer></Modal>;
 }
 
-export const Empty = ({ title, text, children }) => <div className="empty"><Food name={FOOD_NAMES[title.length % FOOD_NAMES.length]} size={84} /><b>{title}</b>{text && <p>{text}</p>}{children}</div>;
+export const Empty = ({ title, text, children }) => <div className="empty"><Food name={FOOD_NAMES[title.length % FOOD_NAMES.length]} size={64} /><b>{title}</b>{text && <p>{text}</p>}{children}</div>;
 export const Avatar = ({ name }) => <span className="avatar" aria-hidden="true">{initials(name)}</span>;
 export const Tag = ({ tone = 'neutral', children }) => <span className={`tag ${tone}`}>{children}</span>;
 

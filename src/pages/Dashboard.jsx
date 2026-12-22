@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { ChevronRight } from 'lucide-react';
 import { useStore, ofPatient } from '../lib/store';
 import { Bars, Empty, Avatar, Spark } from '../components/ui';
-import { Food, Pattern } from '../components/Foods';
+import { Food } from '../components/Foods';
 import ConsultationForm from '../components/ConsultationForm';
 import { byDate, fmtDate, fmtTime, isoDate, num, toDate } from '../lib/format';
 
@@ -38,20 +38,23 @@ export default function Dashboard({ go }) {
   const h = now.getHours(), hello = h >= 5 && h < 12 ? 'Bom dia' : h >= 12 && h < 18 ? 'Boa tarde' : 'Boa noite', who = profile.full_name?.split(' ')[0];
 
   return <>
-    <section className="hero home"><Pattern />
+    <section className="hero">
       <div className="hero-text"><p className="date">{now.toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' })}</p><h1>{hello}{who ? `, ${who}` : ''}</h1>
         <p>{todays.length ? `${plural(todays.length, 'consulta', 'consultas')} hoje` : 'Sem consultas hoje'}{care.length ? ` e ${plural(care.length, 'lembrete', 'lembretes')}` : ''}.</p></div>
+      <button className="me" aria-label="Ajustes" onClick={() => go('ajustes')}><Avatar name={profile.full_name || 'N'} /></button>
       {first && <article className="next"><span>{label(first)} · {first.kind || 'Consulta'}</span><strong>{fmtTime(first.occurred_at)}</strong><b>{name(first.patient_id)}</b><div className="next-acts"><button className="btn" onClick={() => setAttend({ ...first, occurred_at: toDate(first.occurred_at) > now ? now.toISOString() : first.occurred_at })}>Atender</button><button className="btn ghost" onClick={() => go('pacientes', first.patient_id)}>Ver ficha</button></div></article>}
     </section>
 
-    <nav className="tiles" aria-label="Atalhos">{[['Novo paciente', 'morango', 'pacientes', 'novo'], ['Agendar', 'limao', 'agenda', 'novo'], ['Calcular', 'maca', 'calculadora', null], ['Alimentos', 'abacate', 'alimentos', null]].map(([l, f, page, tab]) => <button key={l} onClick={() => go(page, null, tab)}><Food name={f} size={52} /><span>{l}</span></button>)}</nav>
+    <nav className="tiles" aria-label="Atalhos">{[['Novo paciente', 'morango', 'pacientes', 'novo'], ['Agendar', 'limao', 'agenda', 'novo'], ['Calcular', 'maca', 'calculadora', null], ['Alimentos', 'abacate', 'alimentos', null]].map(([l, f, page, tab]) => <button key={l} onClick={() => go(page, null, tab)}><Food name={f} size={38} /><span>{l}</span></button>)}</nav>
 
-    {!data.patients.length ? <section className="card welcome"><Food name="morango" size={110} /><h2>Tudo pronto para começar</h2><p>Cadastre o primeiro paciente. A agenda, os lembretes e a evolução aparecem aqui conforme os registros forem feitos.</p><button className="btn" onClick={() => go('pacientes', null, 'novo')}>Cadastrar paciente</button></section> : <div className="cols">
-      <section className="card"><h2>Lembretes</h2>{care.length ? <ul className="rows care">{care.slice(0, 6).map(c => <li key={c.key}><button onClick={c.on}><Food name={c.food} size={40} /><span className="grow"><b>{c.title}</b><small>{c.text}</small></span><ChevronRight size={18} /></button></li>)}</ul> : <Empty title="Tudo em dia" text="Consultas sem registro, aniversários, planos vencendo e pacientes sem retorno aparecem aqui." />}</section>
+    {!data.patients.length ? <section className="card welcome"><Food name="morango" size={92} /><h2>Tudo pronto para começar</h2><p>Cadastre o primeiro paciente. A agenda, os lembretes e a evolução aparecem aqui conforme os registros forem feitos.</p><button className="btn" onClick={() => go('pacientes', null, 'novo')}>Cadastrar paciente</button></section> : <div className="cols">
+      <section className="card"><h2>Lembretes</h2>{care.length ? <ul className="rows care">{care.slice(0, 6).map(c => <li key={c.key}><button onClick={c.on}><Food name={c.food} size={30} /><span className="grow"><b>{c.title}</b><small>{c.text}</small></span><ChevronRight size={18} /></button></li>)}</ul> : <Empty title="Tudo em dia" text="Consultas sem registro, aniversários, planos vencendo e pacientes sem retorno aparecem aqui." />}</section>
       <section className="card"><div className="card-head"><h2>Próximas consultas</h2><button className="inline" onClick={() => go('agenda')}>Ver agenda</button></div>{rest.length ? <ul className="rows">{rest.slice(0, 5).map(c => <li key={c.id}><button onClick={() => go('pacientes', c.patient_id)}><span className="when"><b>{fmtTime(c.occurred_at)}</b></span><span className="grow"><b>{name(c.patient_id)}</b><small>{label(c)} · {c.kind || 'Consulta'}</small></span><ChevronRight size={18} /></button></li>)}</ul> : <Empty title={first ? 'Nada depois dessa' : 'Agenda livre'} text="Os próximos horários aparecem aqui." />}</section>
+    </div>}
+    {data.patients.length > 0 && <details className="more"><summary>Números do consultório</summary><div className="cols">
       <section className="card"><h2>Evolução de peso</h2>{evo.length ? <ul className="rows">{evo.map(({ p, from, to, diff, values }) => <li key={p.id}><button onClick={() => go('pacientes', p.id, 'medidas')}><Avatar name={p.full_name} /><span className="grow"><b>{p.full_name}</b><small>{num(from.weight_kg)} kg para {num(to.weight_kg)} kg</small></span><Spark values={values} /><strong>{diff > 0 ? '+' : ''}{num(diff)} kg</strong></button></li>)}</ul> : <Empty title="Sem comparação ainda" text="Aparece quando um paciente tem duas avaliações." />}</section>
       <section className="card"><h2>Seu consultório</h2><dl className="counts"><div><dd>{active.length}</dd><dt>pacientes ativos</dt></div><div><dd>{data.patients.length}</dd><dt>cadastrados</dt></div><div><dd>{done.filter(c => day(c).startsWith(month)).length}</dd><dt>consultas no mês</dt></div></dl><Bars data={months} label="Consultas realizadas por mês" /><p className="hint">Consultas realizadas nos últimos 6 meses</p></section>
-    </div>}
+    </div></details>}
     {attend && <ConsultationForm consultation={attend} mode="record" onClose={() => setAttend(null)} />}
   </>;
 }

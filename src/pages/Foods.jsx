@@ -1,4 +1,3 @@
-import { Food } from '../components/Foods';
 import { useDeferredValue, useMemo, useState } from 'react';
 import { Search } from 'lucide-react';
 import { CATEGORIES, searchFoods, TACO_SOURCE } from '../lib/taco';
@@ -19,7 +18,7 @@ function Detail({ food, onClose }) {
 export default function Foods() {
   const [q, setQ] = useState(''), [cat, setCat] = useState(''), [max, setMax] = useState(40), [open, setOpen] = useState(null), dq = useDeferredValue(q);
   const list = useMemo(() => searchFoods(dq, cat), [dq, cat]);
-  return <><div className="page-head"><Food name="abacate" size={54} /><h1>Tabela TACO</h1><span className="hint">{list.length} alimentos · valores por 100 g</span></div>
+  return <><div className="page-head"><h1>Tabela TACO</h1><span className="hint">{list.length} alimentos · valores por 100 g</span></div>
     <FoodSearch q={q} setQ={x => { setQ(x); setMax(40); }} cat={cat} setCat={x => { setCat(x); setMax(40); }} />
     <section className="card flush">{list.length ? <ul className="foods"><li className="foods-head" aria-hidden="true"><span>Alimento</span><span>kcal</span><span>Prot.</span><span>Carb.</span><span>Gord.</span></li>{list.slice(0, max).map(f => <li key={f.id}><button onClick={() => setOpen(f)}><span>{f.name}</span><b data-l="kcal">{f.kcal == null ? 'n/d' : num(f.kcal, 0)}</b>{['p', 'c', 'f'].map(k => <span key={k} data-l={{ p: 'P', c: 'C', f: 'G' }[k]}>{nut(f[k])}</span>)}</button></li>)}</ul> : <Empty title="Nenhum alimento encontrado" text="Tente uma palavra mais curta ou outro grupo." />}
       {list.length > max && <button className="btn ghost wide-btn" onClick={() => setMax(max + 60)}>Mostrar mais</button>}</section>

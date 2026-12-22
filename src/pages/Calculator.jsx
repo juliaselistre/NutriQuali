@@ -1,4 +1,3 @@
-import { Food } from '../components/Foods';
 import { useState } from 'react';
 import { useStore, ofPatient } from '../lib/store';
 import { Field, NumInput, Plate, MacroBar, MacroList, Tag } from '../components/ui';
@@ -33,7 +32,7 @@ export default function Calculator({ patientId, go, embedded }) {
     setBusy(false);
   }
   return <>
-    {!embedded && <div className="page-head"><Food name="maca" size={54} /><h1>Calculadora nutricional</h1></div>}
+    {!embedded && <div className="page-head"><h1>Calculadora nutricional</h1></div>}
     <div className="calc"><div className="calc-form"><section className="card"><div className="form">
       {!embedded && <Field label="Paciente" full hint="Opcional. Preenche os dados e permite salvar no prontuário."><select value={pid} onChange={e => { setPid(e.target.value); if (e.target.value) setF({ ...f, ...prefill(data, e.target.value) }); }}><option value="">Cálculo avulso</option>{[...data.patients].sort((a, b) => a.full_name.localeCompare(b.full_name)).map(p => <option key={p.id} value={p.id}>{p.full_name}</option>)}</select></Field>}
       <Field label="Sexo na equação"><select {...set('sex')}><option value="">Escolha</option><option value="female">Feminino</option><option value="male">Masculino</option></select></Field>

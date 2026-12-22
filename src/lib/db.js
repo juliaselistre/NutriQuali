@@ -42,9 +42,11 @@ function supabaseDb(ownerId) {
 
 // Versão de teste: começa vazia e guarda tudo só neste navegador.
 const KEY = 'nutriquali-teste-v1';
-const blank = () => ({ profile: { full_name: 'Aline Oliveira', crn: '', phone: '', email: '', address: '' }, ...Object.fromEntries(TABLES.map(t => [t, []])) });
+const blank = () => ({ profile: { full_name: 'Aline Oliveira', crn: '12706P', phone: '', email: '', address: '' }, ...Object.fromEntries(TABLES.map(t => [t, []])) });
 function stored() {
-  try { const s = JSON.parse(localStorage.getItem(KEY)); return s ? { ...blank(), ...s } : blank(); } catch { return blank(); }
+  try { const s = JSON.parse(localStorage.getItem(KEY)); if (!s) return blank();
+    const base = blank(), filled = Object.fromEntries(Object.entries(s.profile || {}).filter(([, v]) => v));
+    return { ...base, ...s, profile: { ...base.profile, ...filled } }; } catch { return blank(); }
 }
 
 function demoDb() {
