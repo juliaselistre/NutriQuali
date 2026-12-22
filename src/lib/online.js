@@ -13,6 +13,12 @@ export function whatsNumber(phone) {
   return /^[1-9]\d{9,10}$/.test(d) ? `55${d}` : null;
 }
 
+export function measuresLink(patient, profile) {
+  const n = whatsNumber(patient?.phone); if (!n) return null;
+  const text = `Olá, ${patient.full_name.trim().split(/\s+/)[0]}! Antes da nossa próxima consulta, me envie por favor suas medidas: peso, cintura, quadril, braço e coxa. O guia em PDF que estou mandando mostra como medir em casa.${profile.full_name ? `\n\n${profile.full_name}` : ''}`;
+  return `https://wa.me/${n}?text=${encodeURIComponent(text)}`;
+}
+
 export function inviteLink(consultation, patient, profile) {
   const n = whatsNumber(patient?.phone); if (!n) return null;
   const link = safeLink(consultation.meeting_url), first = patient.full_name.trim().split(/\s+/)[0];

@@ -141,6 +141,57 @@ export function guidancePdf({ title, text, patient, profile }) {
   return finish(s, profile);
 }
 
+// Guia para o paciente se medir em casa. Pontos: cintura no meio entre a última costela e o osso
+// do quadril; quadril na parte mais larga; braço no meio entre ombro e cotovelo; coxa no meio
+// entre a virilha e o joelho.
+const ROSA = [196, 86, 107], TRACO = [95, 109, 71];
+const HALF = [[5, 32, 5, 36, 6, 39, 13, 41], [22, 43, 25, 47, 26, 55], [28, 66, 29, 74, 30, 84], [32, 96, 33, 106, 34, 116], [36, 122, 34, 129, 31, 128], [29, 124, 28, 118, 28, 115], [26, 104, 25, 95, 24, 86], [23, 78, 21, 70, 19, 62], [19, 74, 15, 82, 14.5, 92], [15, 104, 21, 110, 21.5, 122], [22, 140, 19, 158, 17, 176], [18, 190, 16, 204, 13, 222], [15, 228, 15, 232, 12, 233], [8, 234, 5, 233, 4.5, 230], [5, 214, 4, 196, 4, 180], [4, 164, 2, 150, 0, 134]];
+function figure(doc, x, y, k) {
+  doc.setDrawColor(...TRACO).setLineWidth(.45).setLineCap('round').setLineJoin('round');
+  doc.ellipse(x, y + 17 * k, 9.5 * k, 12.5 * k, 'S');
+  [1, -1].forEach(s => {
+    let px = 5, py = 28;
+    const segs = HALF.map(c => { const abs = c.length === 8 ? c.slice(2) : c, rel = abs.map((v, i) => i % 2 ? v - py : (v - px) * s); px = abs[4]; py = abs[5]; return rel; });
+    doc.lines(segs, x + 5 * s * k, y + 28 * k, [k, k], 'S', false);
+  });
+}
+function tape(doc, x, y, half, k) {
+  doc.setDrawColor(...ROSA).setLineWidth(1.1); doc.lines([[half * .5, 3, half * 1.5, 3, half * 2, 0]], x - half * k, y, [k, k], 'S', false);
+}
+export function measureGuidePdf({ patient, profile }) {
+  const s = start('Guia de medidas em casa', patient, profile), { doc } = s, top = s.y;
+  const k = .62, cx = M + 30, fy = top + 14, Y = v => fy + v * k;
+  doc.setFillColor(...SOFT).roundedRect(M, top, 60, 170, 4, 4, 'F');
+  figure(doc, cx, fy, k);
+  const marks = [[92, 0, 15.5, 1], [119, 0, 22, 2], [73, -25, 5, 3], [155, -11.5, 9.5, 4]];
+  marks.forEach(([v, dx, half, n]) => {
+    tape(doc, cx + dx * k, Y(v), half, k);
+    const left = dx < 0, ex = cx + (left ? dx - half : dx + half) * k, bx = M + (left ? 5.5 : 54.5); // figura de frente: o lado direito do corpo fica à esquerda
+    doc.setLineWidth(.2).setLineDashPattern([.8, .8], 0).line(ex + (left ? -1 : 1), Y(v), bx + (left ? 3.2 : -3.2), Y(v)).setLineDashPattern([], 0);
+    doc.setFillColor(...ROSA).circle(bx, Y(v), 3, 'F'); doc.setTextColor(255).setFont('helvetica', 'bold').setFontSize(9).text(String(n), bx, Y(v) + 1.1, { align: 'center' });
+  });
+  const tx = M + 67, tw = W - M - tx; let y = top + 1;
+  const block = (title, text, n) => {
+    if (n) { doc.setFillColor(...ROSA).circle(tx + 3, y + 2.4, 3, 'F'); doc.setTextColor(255).setFont('helvetica', 'bold').setFontSize(9).text(String(n), tx + 3, y + 3.5, { align: 'center' }); }
+    doc.setTextColor(...DARK).setFont('helvetica', 'bold').setFontSize(11.5).text(title, tx + (n ? 8.5 : 0), y + 4); y += 9;
+    doc.setTextColor(...INK).setFont('helvetica', 'normal').setFontSize(10);
+    doc.splitTextToSize(text, tw).forEach(l => { doc.text(l, tx, y + 1); y += 4.7; }); y += 4;
+  };
+  block('Antes de começar', 'Use uma fita métrica flexível, de costura. Fique em pé, com o corpo relaxado e a fita direto na pele, na horizontal, encostada sem apertar. Se puder, meça em frente ao espelho ou peça ajuda.');
+  block('Peso', 'De manhã, em jejum, depois de ir ao banheiro, com roupa leve e sem sapatos. Balança em piso firme e plano, com o peso do corpo dividido nos dois pés. Use sempre a mesma balança.');
+  block('Cintura', 'Ache com os dedos a última costela e o osso do quadril. Passe a fita no meio dos dois. Solte o ar normalmente, sem encolher a barriga, e leia o número.', 1);
+  block('Quadril', 'Junte os pés e passe a fita na parte mais larga do bumbum.', 2);
+  block('Braço direito', 'Dobre o cotovelo e marque o meio entre a ponta do ombro e a ponta do cotovelo. Depois solte o braço ao lado do corpo e passe a fita na marca.', 3);
+  block('Coxa direita', 'Em pé, com o peso nas duas pernas, marque o meio entre a virilha e a parte de cima do joelho. Passe a fita na marca.', 4);
+  block('Dica', 'Meça cada parte duas vezes. Se os números derem diferentes, meça de novo. Repita sempre no mesmo lugar e no mesmo horário: é isso que permite comparar.');
+  s.y = Math.max(top + 176, y + 2);
+  doc.setTextColor(...DARK).setFont('helvetica', 'bold').setFontSize(11.5).text('Anote e envie para sua nutricionista', M, s.y + 3); s.y += 7;
+  autoTable(doc, { startY: s.y, margin: { left: M, right: M }, theme: 'grid', head: [['Data', 'Peso (kg)', 'Altura (cm)', 'Cintura', 'Quadril', 'Braço', 'Coxa']], body: [['', '', '', '', '', '', '']], styles: { font: 'helvetica', fontSize: 9, minCellHeight: 9, lineColor: [234, 223, 217], lineWidth: .2, textColor: INK }, headStyles: { fillColor: SOFT, textColor: DARK, minCellHeight: 6 } });
+  s.y = doc.lastAutoTable.finalY + 5;
+  doc.setFont('helvetica', 'normal').setFontSize(9).setTextColor(...MUTED).text('Se pesar ou medir o corpo causar desconforto, não precisa fazer: converse antes com sua nutricionista.', M, s.y);
+  return finish(s, profile);
+}
+
 export const fileName = (kind, patient) => `${kind} ${fold(patient.full_name)}`.replace(/[^a-z0-9]+/gi, '-').toLowerCase() + `-${isoDate()}.pdf`;
 export async function deliver(doc, name) {
   const blob = doc.output('blob');
