@@ -1,3 +1,4 @@
+import { Food } from '../components/Foods';
 import { useState } from 'react';
 import { ChevronRight, Search, UserPlus } from 'lucide-react';
 import { useStore, ofPatient } from '../lib/store';
@@ -34,7 +35,7 @@ export default function Patients({ go, startNew }) {
   const { data } = useStore(), [q, setQ] = useState(''), [show, setShow] = useState('ativos'), [adding, setAdding] = useState(startNew);
   const list = data.patients.filter(p => (show === 'todos' || p.active === (show === 'ativos')) && (fold(p.full_name).includes(fold(q.trim())) || (q.replace(/\D/g, '').length > 3 && (p.phone || '').replace(/\D/g, '').includes(q.replace(/\D/g, ''))))).sort((a, b) => a.full_name.localeCompare(b.full_name));
   return <>
-    <div className="page-head"><h1>Pacientes</h1><button className="btn" onClick={() => setAdding(true)}><UserPlus size={18} />Novo paciente</button></div>
+    <div className="page-head"><Food name="morango" size={54} /><h1>Pacientes</h1><button className="btn" onClick={() => setAdding(true)}><UserPlus size={18} />Novo paciente</button></div>
     <div className="toolbar"><label className="search"><Search size={18} /><input type="search" aria-label="Buscar paciente" placeholder="Nome ou telefone" value={q} onChange={e => setQ(e.target.value)} /></label>
       <div className="seg" role="group" aria-label="Situação">{[['ativos', 'Ativos'], ['inativos', 'Inativos'], ['todos', 'Todos']].map(([k, l]) => <button key={k} aria-pressed={show === k} onClick={() => setShow(k)}>{l}</button>)}</div></div>
     <section className="card flush">{list.length ? <ul className="rows">{list.map(p => {

@@ -5,7 +5,7 @@ import { calculateBmi, classifyBmi, mealTotals, planTotals, macroShare, SKINFOLD
 import { TACO_SOURCE } from './taco';
 import { isDemo } from './db';
 
-const DARK = [18, 64, 47], INK = [23, 37, 31], MUTED = [92, 108, 99], SOFT = [240, 245, 238], MANGO = [255, 183, 59];
+const DARK = [74, 86, 55], INK = [47, 52, 38], MUTED = [102, 106, 89], SOFT = [247, 240, 236], MANGO = [246, 176, 187];
 const M = 16, W = 210, BOTTOM = 278;
 
 function start(title, patient, profile) {
@@ -42,7 +42,7 @@ function para(s, text) {
 function table(s, head, body, opt = {}) {
   autoTable(s.doc, {
     startY: s.y, head: head && [head], body, margin: { left: M, right: M, top: 18, bottom: 22 }, theme: 'plain',
-    styles: { font: 'helvetica', fontSize: 9.5, textColor: INK, cellPadding: { top: 1.9, bottom: 1.9, left: 2.5, right: 2.5 }, lineColor: [221, 230, 220], lineWidth: { bottom: .2 } },
+    styles: { font: 'helvetica', fontSize: 9.5, textColor: INK, cellPadding: { top: 1.9, bottom: 1.9, left: 2.5, right: 2.5 }, lineColor: [234, 223, 217], lineWidth: { bottom: .2 } },
     headStyles: { fillColor: SOFT, textColor: DARK, fontStyle: 'bold' }, rowPageBreak: 'avoid', ...opt,
   });
   s.y = s.doc.lastAutoTable.finalY + 7;
@@ -51,7 +51,7 @@ function finish(s, profile, note) {
   const { doc } = s, n = doc.getNumberOfPages();
   const contact = [profile.phone, profile.email, profile.address].filter(Boolean).join('  |  ');
   for (let i = 1; i <= n; i++) {
-    doc.setPage(i); doc.setDrawColor(221, 230, 220).setLineWidth(.2).line(M, 283, W - M, 283);
+    doc.setPage(i); doc.setDrawColor(234, 223, 217).setLineWidth(.2).line(M, 283, W - M, 283);
     doc.setFont('helvetica', 'normal').setFontSize(8).setTextColor(...MUTED);
     doc.text(doc.splitTextToSize([isDemo && 'DEMONSTRAÇÃO - DADOS FICTÍCIOS', contact, note].filter(Boolean).join('\n'), 155).slice(0, 3), M, 287);
     doc.text(`${i} de ${n}`, W - M, 287, { align: 'right' });
@@ -63,7 +63,7 @@ function lineChart(s, title, points, unit) {
   doc.setFont('helvetica', 'bold').setFontSize(10).setTextColor(...INK).text(title, M, s.y + 3); s.y += 7;
   const x0 = M + 12, x1 = W - M - 14, ys = points.map(p => p.y), p0 = Math.max((Math.max(...ys) - Math.min(...ys)) * .2, .5);
   const lo = Math.min(...ys) - p0, hi = Math.max(...ys) + p0, ts = points.map(p => +new Date(p.x)), X = t => x0 + (t - ts[0]) / (ts.at(-1) - ts[0] || 1) * (x1 - x0), Y = v => s.y + 4 + (hi - v) / (hi - lo) * (h - 12);
-  doc.setFont('helvetica', 'normal').setFontSize(8).setDrawColor(221, 230, 220).setLineWidth(.2);
+  doc.setFont('helvetica', 'normal').setFontSize(8).setDrawColor(234, 223, 217).setLineWidth(.2);
   [lo, (lo + hi) / 2, hi].forEach(v => { doc.setTextColor(...MUTED).line(x0, Y(v), x1, Y(v)); doc.text(num(v), x0 - 2, Y(v) + 1, { align: 'right' }); });
   doc.setDrawColor(...DARK).setLineWidth(.7); points.slice(1).forEach((p, i) => doc.line(X(ts[i]), Y(points[i].y), X(ts[i + 1]), Y(p.y)));
   points.forEach((p, i) => { doc.setFillColor(...DARK).circle(X(ts[i]), Y(p.y), 1.1, 'F'); });

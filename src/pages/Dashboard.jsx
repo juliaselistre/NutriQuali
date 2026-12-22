@@ -1,6 +1,7 @@
 import { CalendarPlus, Calculator, UserPlus, ChevronRight } from 'lucide-react';
 import { useStore, ofPatient } from '../lib/store';
 import { Bars, Empty, Avatar, Spark } from '../components/ui';
+import { Pattern } from '../components/Foods';
 import { byDate, fmtDate, fmtTime, isoDate, num, toDate } from '../lib/format';
 
 export default function Dashboard({ go }) {
@@ -17,10 +18,10 @@ export default function Dashboard({ go }) {
   const evo = active.map(p => { const l = ofPatient(data.body_assessments, p.id).filter(a => a.weight_kg).sort(byDate('measured_at')); return l.length > 1 && { p, from: l[0], to: l.at(-1), diff: l.at(-1).weight_kg - l[0].weight_kg, values: l.map(a => Number(a.weight_kg)) }; }).filter(Boolean).sort((a, b) => b.to.measured_at.localeCompare(a.to.measured_at)).slice(0, 5);
   const first = profile.full_name?.split(' ')[0];
   return <>
-    <section className="hero">
-      <div><h1>{first ? `Olá, ${first}` : 'Olá'}</h1>
+    <section className="hero"><Pattern />
+      <div className="hero-text"><h1>{first ? `Olá, ${first}` : 'Olá'}</h1>
         <p>{todays.length ? `${todays.length === 1 ? 'Uma consulta marcada' : `${todays.length} consultas marcadas`} para hoje.` : 'Nenhuma consulta marcada para hoje.'}</p>
-        <div className="hero-actions"><button className="btn mango" onClick={() => go('pacientes', null, 'novo')}><UserPlus size={18} />Novo paciente</button><button className="btn line" onClick={() => go('agenda', null, 'novo')}><CalendarPlus size={18} />Agendar</button><button className="btn line" onClick={() => go('calculadora')}><Calculator size={18} />Calcular</button></div></div>
+        <div className="hero-actions"><button className="btn" onClick={() => go('pacientes', null, 'novo')}><UserPlus size={18} />Novo paciente</button><button className="btn line" onClick={() => go('agenda', null, 'novo')}><CalendarPlus size={18} />Agendar</button><button className="btn line" onClick={() => go('calculadora')}><Calculator size={18} />Calcular</button></div></div>
       {next[0] && <button className="next" onClick={() => go('pacientes', next[0].patient_id, 'consultas')}><span>Próxima consulta</span><strong>{fmtTime(next[0].occurred_at)}</strong><b>{name(next[0].patient_id)}</b><small>{day(next[0]) === today ? 'Hoje' : fmtDate(next[0].occurred_at)}{next[0].kind ? ` · ${next[0].kind}` : ''}</small></button>}
     </section>
     <dl className="stats">
