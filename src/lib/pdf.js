@@ -3,6 +3,7 @@ import autoTable from 'jspdf-autotable';
 import { ageFrom, fmtDate, isoDate, num, SEX, byDate, fold } from './format';
 import { calculateBmi, classifyBmi, mealTotals, planTotals, macroShare, SKINFOLDS, waistHipRatio } from './nutrition';
 import { TACO_SOURCE } from './taco';
+import { evaluate, STATUS } from './exams';
 import { isDemo } from './db';
 
 const DARK = [74, 86, 55], INK = [47, 52, 38], MUTED = [102, 106, 89], SOFT = [247, 240, 236], ROSE = [246, 176, 187];
@@ -128,8 +129,8 @@ export function reportPdf({ patient, profile, consultations, assessments, exams,
   const c = [...calcs].sort(byDate('created_at')).at(-1);
   if (c) { heading(s, `Necessidades energéticas (${fmtDate(c.calculated_at)})`); table(s, ['TMB / GEB', 'GET', 'VET', 'Proteínas', 'Carboidratos', 'Gorduras'], [[`${num(c.results.geb, 0)} kcal`, `${num(c.results.get, 0)} kcal`, `${num(c.results.vet, 0)} kcal`, `${c.results.macros.p} g`, `${c.results.macros.c} g`, `${c.results.macros.f} g`]]); }
   if (as.length > 1) evolution(s, as);
-  const ex = exams.flatMap(e => (e.results?.items || []).map(i => [fmtDate(e.exam_date), i.name, `${num(i.value, 2)} ${i.unit || ''}`, i.ref || '']));
-  if (ex.length) { heading(s, 'Exames registrados'); table(s, ['Data', 'Exame', 'Resultado', 'Referência'], ex); }
+  const ex = exams.flatMap(e => (e.results?.items || []).map(i => [fmtDate(e.exam_date), i.name, `${num(i.value, 2)} ${i.unit || ''}`, i.ref || '', STATUS[evaluate(i, patient, e.exam_date).status]]));
+  if (ex.length) { heading(s, 'Exames registrados'); table(s, ['Data', 'Exame', 'Resultado', 'Referência', 'Situação'], ex); para(s, 'Situação: comparação com a referência do laboratório ou, na falta dela, com a referência geral para adultos. Não é diagnóstico.'); }
   const cs = consultations.filter(x => x.status === 'done');
   if (cs.length) para(s, `Consultas realizadas: ${cs.length}. Última em ${fmtDate([...cs].sort(byDate('occurred_at')).at(-1).occurred_at)}.`);
   return finish(s, profile);

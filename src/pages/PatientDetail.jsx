@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { ArrowLeft, ClipboardPlus, Copy, FileDown, FileText, Pencil, Plus, Ruler, Trash2, Utensils } from 'lucide-react';
 import { useStore, ofPatient } from '../lib/store';
 import { Avatar, Confirm, Empty, Field, FormModal, Group, LineChart, NumInput, Tag } from '../components/ui';
@@ -8,6 +8,7 @@ import Calculator from './Calculator';
 import PlanEditor, { newPlan } from './PlanEditor';
 import { ageFrom, byDate, fmtDate, fmtTime, isoDate, num, parseNum, SEX, toDate, toInput } from '../lib/format';
 import { bodyFatFromSkinfolds, calculateBmi, classifyBmi, planTotals, SKINFOLDS, waistHipRatio } from '../lib/nutrition';
+import { attention, evaluate, MARKERS, STATUS } from '../lib/exams';
 import { checkFile } from '../lib/db';
 import { patientPlans } from '../lib/plans';
 import { usePdf } from '../lib/usePdf';
@@ -53,6 +54,7 @@ function Summary({ p, go }) {
   return <>
     <div className="quick"><button className="btn" onClick={() => act('consultas')}><ClipboardPlus size={20} />Nova consulta</button><button className="btn" onClick={() => act('medidas')}><Ruler size={20} />Novas medidas</button><button className="btn" onClick={() => act('planos')}><Utensils size={20} />Novo cardápio</button></div>
     <PlanLinks p={p} go={go} />
+    <Attention p={p} exams={ofPatient(data.exams, p.id)} go={go} />
     <dl className="stats"><div><dt>Peso atual</dt><dd>{last?.weight_kg ? `${num(last.weight_kg)} kg` : '—'}</dd></div><div><dt>IMC</dt><dd>{num(bmi)}</dd>{bmi && <Tag tone={cls.tone}>{cls.label}</Tag>}</div><div><dt>Última consulta</dt><dd>{prev ? fmtDate(prev.occurred_at).slice(0, 5) : '—'}</dd></div><div><dt>Próxima consulta</dt><dd>{next ? fmtDate(next.occurred_at).slice(0, 5) : '—'}</dd></div></dl>
     <div className="cols"><section className="card"><h2>Peso</h2>{w.length > 1 ? <LineChart label="Peso" unit="kg" points={w.map(a => ({ x: a.measured_at, y: Number(a.weight_kg) }))} /> : <Empty title="Ainda sem evolução" text="O gráfico aparece com duas avaliações."><button className="btn small" onClick={() => go('pacientes', p.id, 'medidas')}>Registrar medidas</button></Empty>}</section>
       <section className="card"><h2>Cadastro</h2><dl className="info">{contact.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl></section>
@@ -116,12 +118,38 @@ function Measures({ p, startNew }) {
     {del && <Confirm title="Excluir esta avaliação?" text={`As medidas de ${fmtDate(del.measured_at)} saem do histórico e não dá para desfazer.`} action="Excluir avaliação" onClose={() => setDel(null)} onConfirm={async () => { await remove('body_assessments', del.id); say('Avaliação excluída'); }} />}</>;
 }
 
-const COMMON = [['Glicemia de jejum', 'mg/dL'], ['Hemoglobina glicada', '%'], ['Insulina', 'µUI/mL'], ['Colesterol total', 'mg/dL'], ['HDL', 'mg/dL'], ['LDL', 'mg/dL'], ['Triglicerídeos', 'mg/dL'], ['Hemoglobina', 'g/dL'], ['Ferritina', 'ng/mL'], ['Vitamina D', 'ng/mL'], ['Vitamina B12', 'pg/mL'], ['TSH', 'µUI/mL'], ['Creatinina', 'mg/dL'], ['Ureia', 'mg/dL'], ['TGO', 'U/L'], ['TGP', 'U/L'], ['Ácido úrico', 'mg/dL'], ['PCR', 'mg/L']];
+const TONE = { high: 'bad', low: 'warn', ok: 'good', unknown: 'neutral' };
+
+function Attention({ p, exams, go, latest }) {
+  const list = attention(exams, p);
+  if (!exams.some(e => e.results?.items?.length)) return null;
+  return <section className="card attention" aria-label="Pontos de atenção"><div className="card-head"><h2>Pontos de atenção</h2>{go && <button className="inline" onClick={() => go('pacientes', p.id, 'exames')}>Ver exames</button>}</div>
+    {list.length ? <ul className="list">{list.map(i => <li key={i.name + i.unit}><span className="grow"><b>{i.name}: {num(i.value, 2)} {i.unit}</b><small>{i.text}</small><small>{fmtDate(i.date)}{i.prev ? `. Antes: ${num(i.prev.value, 2)} em ${fmtDate(i.prev.date)}` : ''}</small></span><Tag tone={TONE[i.status]}>{STATUS[i.status]}</Tag></li>)}</ul> : <p className="hint">Nenhum resultado fora da faixa entre os que têm referência.</p>}
+    {latest && <p className="hint">Mostra o resultado mais recente de cada exame. É um apoio à leitura, não um diagnóstico: a interpretação é da nutricionista, e alterações importantes pedem avaliação médica.</p>}</section>;
+}
+
 function ExamForm({ p, item: e, onClose }) {
   const { save, say, db } = useStore(), row = () => ({ k: Math.random(), name: '', value: '', unit: '', ref: '' });
-  const [f, setF] = useState({ title: e?.title || 'Exames laboratoriais', exam_date: e?.exam_date || isoDate(), notes: e?.notes || '' }), [rows, setRows] = useState(e?.results?.items?.length ? e.results.items.map(i => ({ ...i, k: Math.random(), value: toInput(i.value) })) : [row()]), [file, setFile] = useState(null);
+  const [f, setF] = useState({ title: e?.title || 'Exames laboratoriais', exam_date: e?.exam_date || isoDate(), notes: e?.notes || '' }), [rows, setRows] = useState(e?.results?.items?.length ? e.results.items.map(i => ({ ...i, k: Math.random(), value: toInput(i.value) })) : [row()]), [file, setFile] = useState(null), [read, setRead] = useState(null), turn = useRef(0);
   const set = k => ({ value: f[k], onChange: x => setF({ ...f, [k]: x.target.value }) }), up = (i, patch) => setRows(rows.map((r, j) => j === i ? { ...r, ...patch } : r));
+  async function choose(chosen) {
+    const mine = ++turn.current; setFile(chosen); setRead(null);
+    if (!chosen) return;
+    const bad = checkFile(chosen); if (bad) { setRead({ tone: 'warn', text: bad }); return; }
+    if (chosen.type !== 'application/pdf') { setRead({ tone: 'warn', text: 'Foto anexada. O sistema só lê sozinho exames em PDF; digite os resultados abaixo para ver os pontos de atenção.' }); return; }
+    setRead({ tone: 'busy', text: 'Lendo o exame…' });
+    try {
+      const [{ readPdfLines }, { parseReport }] = await Promise.all([import('../lib/readPdf'), import('../lib/exams')]);
+      const { items, date } = parseReport(await readPdfLines(chosen));
+      if (mine !== turn.current) return;
+      if (!items.length) { setRead({ tone: 'warn', text: 'Não consegui ler os resultados deste PDF. Pode ser um exame escaneado ou em um formato diferente. Digite os resultados abaixo.' }); return; }
+      setRows(old => { const kept = old.filter(r => (r.name.trim() || r.value !== '') && !items.some(i => i.name === r.name)); return [...items.map(i => ({ ...i, k: Math.random(), value: toInput(i.value), read: true })), ...kept]; });
+      if (date && date <= isoDate()) setF(o => ({ ...o, exam_date: date }));
+      setRead({ tone: 'good', text: `${items.length === 1 ? '1 resultado lido' : `${items.length} resultados lidos`}. Confira cada um com o exame antes de salvar${date ? '' : ', e ajuste a data'}. Exames que o sistema não conhece precisam ser digitados.` });
+    } catch (err) { console.error(err); if (mine === turn.current) setRead({ tone: 'warn', text: 'Não foi possível abrir este PDF. Ele pode ter senha. Digite os resultados abaixo.' }); }
+  }
   async function submit() {
+    if (read?.tone === 'busy') return 'Aguarde a leitura do exame terminar.';
     if (!f.title.trim()) return 'Dê um nome ao exame.'; if (!f.exam_date || f.exam_date > isoDate()) return 'Confira a data do exame.';
     const used = rows.filter(r => r.name.trim() || r.value !== ''); if (used.some(r => !r.name.trim() || parseNum(r.value) == null)) return 'Cada resultado precisa de nome e valor numérico.';
     if (!used.length && !file && !e?.file_path && !f.notes.trim()) return 'Informe um resultado, uma observação ou anexe o arquivo.';
@@ -131,11 +159,14 @@ function ExamForm({ p, item: e, onClose }) {
     catch (err) { if (file) await db.removeFiles([path]).catch(() => {}); throw err; }
     if (file && e?.file_path) await db.removeFiles([e.file_path]).catch(() => {}); say('Exame salvo');
   }
-  return <FormModal title={e ? 'Editar exame' : 'Novo exame'} onClose={onClose} onSubmit={submit} wide submit="Salvar exame"><div className="form"><Field label="Nome"><input {...set('title')} /></Field><Field label="Data do exame"><input type="date" max={isoDate()} {...set('exam_date')} /></Field></div>
-    <h3>Resultados</h3><datalist id="exam-names">{COMMON.map(([n]) => <option key={n} value={n} />)}</datalist>
-    {rows.map((r, i) => <div className="exam-row" key={r.k}><input aria-label="Exame" list="exam-names" placeholder="Exame" value={r.name} onChange={x => { const u = COMMON.find(([n]) => n === x.target.value)?.[1]; up(i, { name: x.target.value, ...(u ? { unit: u } : {}) }); }} /><input aria-label="Valor" inputMode="decimal" placeholder="Valor" value={r.value} onChange={x => up(i, { value: x.target.value })} /><input aria-label="Unidade" placeholder="Unidade" value={r.unit} onChange={x => up(i, { unit: x.target.value })} /><input aria-label="Referência do laboratório" placeholder="Referência" value={r.ref} onChange={x => up(i, { ref: x.target.value })} /><button type="button" className="icon-btn" aria-label="Remover resultado" onClick={() => setRows(rows.filter((_, j) => j !== i))}><Trash2 size={17} /></button></div>)}
+  return <FormModal title={e ? 'Editar exame' : 'Novo exame'} onClose={onClose} onSubmit={submit} wide submit="Salvar exame">
+    <div className="upload"><Field label={e?.file_path ? 'Trocar arquivo' : 'Enviar o exame'} hint="PDF do laboratório ou foto, até 10 MB. O PDF é lido aqui mesmo, no aparelho."><input type="file" accept="application/pdf,image/jpeg,image/png,image/webp" onChange={x => choose(x.target.files[0] || null)} /></Field>{read && <p className={`readmsg ${read.tone}`} role="status">{read.text}</p>}</div>
+    <div className="form"><Field label="Nome"><input {...set('title')} /></Field><Field label="Data do exame"><input type="date" max={isoDate()} {...set('exam_date')} /></Field></div>
+    <h3>Resultados</h3><datalist id="exam-names">{MARKERS.map(m => <option key={m.name} value={m.name} />)}</datalist>
+    {rows.map((r, i) => { const ev = r.name.trim() && parseNum(r.value) != null ? evaluate(r, p, f.exam_date) : null; return <div className="exam-item" key={r.k}><div className="exam-row"><input aria-label="Exame" list="exam-names" placeholder="Exame" value={r.name} onChange={x => { const u = MARKERS.find(m => m.name === x.target.value)?.unit; up(i, { name: x.target.value, ...(u ? { unit: u } : {}) }); }} /><input aria-label="Valor" inputMode="decimal" placeholder="Valor" value={r.value} onChange={x => up(i, { value: x.target.value })} /><input aria-label="Unidade" placeholder="Unidade" value={r.unit} onChange={x => up(i, { unit: x.target.value })} /><input aria-label="Referência do laboratório" placeholder="Referência, ex.: 70 a 99" value={r.ref} onChange={x => up(i, { ref: x.target.value })} /><button type="button" className="icon-btn" aria-label="Remover resultado" onClick={() => setRows(rows.filter((_, j) => j !== i))}><Trash2 size={17} /></button></div>
+      {ev && <p className="verdict"><Tag tone={TONE[ev.status]}>{STATUS[ev.status]}</Tag><small>{r.many && !r.ref ? 'O exame traz mais de uma faixa. Digite a que vale para este paciente. ' : ''}{ev.text}</small></p>}</div>; })}
     <button type="button" className="btn small ghost" onClick={() => setRows([...rows, row()])}><Plus size={16} />Resultado</button>
-    <div className="form"><Field label={e?.file_path ? 'Trocar arquivo' : 'Anexar arquivo'} hint="PDF ou imagem, até 10 MB" full><input type="file" accept="application/pdf,image/jpeg,image/png,image/webp" onChange={x => setFile(x.target.files[0] || null)} /></Field><Field label="Observações" full><textarea rows="2" {...set('notes')} /></Field></div></FormModal>;
+    <div className="form"><Field label="Observações" full><textarea rows="2" {...set('notes')} /></Field></div></FormModal>;
 }
 function Exams({ p }) {
   const { remove, say, db } = useStore(), list = useSorted('exams', p, 'exam_date'), [form, setForm] = useState(null), [del, setDel] = useState(null), [pick, setPick] = useState('');
@@ -145,10 +176,11 @@ function Exams({ p }) {
     const win = window.open('', '_blank'); // aberto no toque, senão o celular bloqueia
     try { const url = await db.fileUrl(e.file_path); if (win) { win.opener = null; win.location = url; } else location.assign(url); } catch (err) { console.error(err); win?.close(); say('Não foi possível abrir o arquivo'); }
   }
-  return <><div className="page-head sub"><h2>Exames laboratoriais</h2><button className="btn" onClick={() => setForm({})}><Plus size={18} />Novo exame</button></div>
+  return <><div className="page-head sub"><h2>Exames laboratoriais</h2><button className="btn" onClick={() => setForm({})}><Plus size={18} />Enviar exame</button></div>
+    <Attention p={p} exams={list} latest />
     {cur && <section className="card"><div className="page-head sub"><h2>Ao longo do tempo</h2><select aria-label="Exame do gráfico" value={cur} onChange={e => setPick(e.target.value)}>{names.map(n => <option key={n} value={n}>{n.split('|')[0]}</option>)}</select></div><LineChart label={cur.split('|')[0]} unit={cur.split('|')[1]} points={pts[cur]} /></section>}
     {list.length ? [...list].reverse().map(e => <article className="card visit" key={e.id}><header><div className="grow"><h3>{e.title}</h3><small>{fmtDate(e.exam_date)}</small></div>{e.file_path && <button className="btn small ghost" onClick={() => open(e)}><FileText size={16} />Abrir</button>}<button className="icon-btn" aria-label="Editar exame" onClick={() => setForm(e)}><Pencil size={17} /></button><button className="icon-btn" aria-label="Excluir exame" onClick={() => setDel(e)}><Trash2 size={17} /></button></header>
-      {e.results?.items?.length > 0 && <table><thead><tr><th>Exame</th><th>Resultado</th><th>Referência</th></tr></thead><tbody>{e.results.items.map((i, n) => <tr key={n}><td>{i.name}</td><td><b>{num(i.value, 2)}</b> {i.unit}</td><td>{i.ref || '—'}</td></tr>)}</tbody></table>}{e.notes && <p className="note pre">{e.notes}</p>}</article>) : <section className="card"><Empty title="Nenhum exame" text="Digite os resultados ou anexe o PDF do laboratório." /></section>}
+      {e.results?.items?.length > 0 && <table><thead><tr><th>Exame</th><th>Resultado</th><th>Situação</th></tr></thead><tbody>{e.results.items.map((i, n) => { const ev = evaluate(i, p, e.exam_date); return <tr key={n}><td>{i.name}</td><td><b>{num(i.value, 2)}</b> {i.unit}{i.ref && <small className="refline">Ref. {i.ref}</small>}</td><td><Tag tone={TONE[ev.status]}>{STATUS[ev.status]}</Tag></td></tr>; })}</tbody></table>}{e.notes && <p className="note pre">{e.notes}</p>}</article>) : <section className="card"><Empty title="Nenhum exame" text="Envie o PDF do laboratório: o sistema lê os resultados e mostra os pontos de atenção." /></section>}
     {form && <ExamForm p={p} item={form.id ? form : null} onClose={() => setForm(null)} />}
     {del && <Confirm title="Excluir este exame?" text="Os resultados e o arquivo anexado são apagados e não dá para desfazer." action="Excluir exame" onClose={() => setDel(null)} onConfirm={async () => { if (del.file_path) await db.removeFiles([del.file_path]); await remove('exams', del.id); say('Exame excluído'); }} />}</>;
 }
