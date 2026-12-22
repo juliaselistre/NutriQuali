@@ -3,6 +3,7 @@ import { isoDate } from './format';
 import { FOODS, per100 } from './taco';
 
 const day = (offset) => { const d = new Date(); d.setDate(d.getDate() + offset); return isoDate(d); };
+const soon = off => day(off).replace(/^\d{4}/, '2001');
 const at = (offset, h, m = 0) => { const d = new Date(); d.setDate(d.getDate() + offset); d.setHours(h, m, 0, 0); return d.toISOString(); };
 const item = (id, grams, measure) => { const f = FOODS.find(x => x.id === id); return { id: `i${id}-${grams}`, foodId: id, name: f.name, grams, measure, per100: per100(f) }; };
 const find = (...names) => names.map(n => FOODS.find(f => f.name === n)?.id);
@@ -22,7 +23,7 @@ export function demoTables() {
       P('p2', 'Rafael Exemplo Nunes', '1995-09-30', 'male', 'Ganho de massa muscular'),
       P('p3', 'Célia Exemplo Prado', '1957-01-22', 'female', 'Controle glicêmico', { restrictions: 'Evitar açúcar adicionado' }),
       P('p4', 'Tiago Exemplo Moura', '1979-11-05', 'male', 'Reeducação alimentar'),
-      P('p5', 'Bruna Exemplo Leal', '2001-06-18', 'female', 'Alimentação vegetariana equilibrada', { restrictions: 'Vegetariana' }),
+      P('p5', 'Bruna Exemplo Leal', soon(3), 'female', 'Alimentação vegetariana equilibrada', { restrictions: 'Vegetariana' }),
       P('p6', 'Otávio Exemplo Reis', '1984-02-09', 'male', 'Acompanhamento concluído', { active: false }),
     ],
     consultations: [
@@ -34,6 +35,7 @@ export function demoTables() {
       C('c6', 'p4', at(-118, 16), 'done', 'Primeira consulta', {}, ''),
       C('c7', 'p5', at(-12, 11), 'done', 'Primeira consulta', {}, ''),
       C('c8', 'p6', at(-150, 11), 'done', 'Alta', {}, ''),
+      C('s0', 'p2', at(-1, 14, 30), 'scheduled', 'Retorno'),
       C('s1', 'p1', at(0, 20, 30), 'scheduled', 'Retorno'),
       C('s2', 'p3', at(1, 10), 'scheduled', 'Retorno'),
       C('s3', 'p2', at(3, 14, 30), 'scheduled', 'Retorno'),
