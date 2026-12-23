@@ -1,9 +1,13 @@
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
-import { ageFrom, fmtDate, isoDate, num, SEX, byDate, fold } from './format';
-import { calculateBmi, classifyBmi, mealTotals, planTotals, macroShare, SKINFOLDS, waistHipRatio } from './nutrition';
+import { ageFrom, crnText, fmtDate, isoDate, num, SEX, byDate, fold } from './format';
+import { calculateBmi, classifyBmi, mealTotals, macroShare, SKINFOLDS, waistHipRatio } from './nutrition';
 import { TACO_SOURCE } from './taco';
 import { swapGrams } from './swaps';
+import { daysLabel, mealsOf, menusOf, planDay, weight } from './menus';
+import { recipeInfo } from './library';
+import { TCLE, TCLE_AGREE } from './tcle';
+import { isPhoto } from './photo';
 import { evaluate, STATUS } from './exams';
 import { isDemo } from './db';
 
@@ -15,8 +19,12 @@ function start(title, patient, profile) {
   doc.setProperties({ title });
   doc.setDrawColor(...ROSE).setLineWidth(.6).line(M, 30, W - M, 30);
   doc.setTextColor(...DARK).setFont('helvetica', 'bold').setFontSize(18).text(title, M, 16);
-  const who = [profile.full_name, profile.crn && `CRN ${profile.crn}`].filter(Boolean).join('  |  ');
+  const who = [profile.full_name, crnText(profile)].filter(Boolean).join('  |  ');
   doc.setFont('helvetica', 'normal').setFontSize(10).setTextColor(...MUTED).text(who || 'NutriQuali', M, 24);
+  if (isPhoto(profile.photo)) {
+    doc.saveGraphicsState(); doc.circle(W - M - 9, 17, 9, null); doc.clip(); doc.discardPath();
+    doc.addImage(profile.photo, 'JPEG', W - M - 18, 8, 18, 18); doc.restoreGraphicsState();
+  }
   let y = 40;
   if (patient) {
     doc.setTextColor(...INK).setFont('helvetica', 'bold').setFontSize(13).text(doc.splitTextToSize(patient.full_name, 120)[0], M, y);
@@ -48,6 +56,14 @@ function table(s, head, body, opt = {}) {
   });
   s.y = s.doc.lastAutoTable.finalY + 7;
 }
+// Espaço para assinatura; com assinatura eletrônica, o selo entra aqui.
+function sign(s, name, detail, x = M) {
+  if (x === M) { room(s, 30); s.y += 17; }
+  s.doc.setDrawColor(...MUTED).setLineWidth(.25).line(x, s.y, x + 74, s.y);
+  s.doc.setFont('helvetica', 'bold').setFontSize(9.5).setTextColor(...INK).text(s.doc.splitTextToSize(name || ' ', 74)[0], x, s.y + 4.6);
+  s.doc.setFont('helvetica', 'normal').setFontSize(8.5).setTextColor(...MUTED).text(detail || ' ', x, s.y + 8.6);
+}
+const signPro = (s, profile) => { if (profile.full_name) { sign(s, profile.full_name, `Nutricionista${profile.crn ? `, ${crnText(profile)}` : ''}`); s.y += 12; } };
 function finish(s, profile, note) {
   const { doc } = s, n = doc.getNumberOfPages();
   const contact = [profile.phone, profile.email].filter(Boolean).join('  |  ');
@@ -76,18 +92,20 @@ function lineChart(s, title, points, unit) {
 }
 
 export function mealPlanPdf({ plan, patient, profile, showNutrition }) {
-  const s = start('Plano alimentar', patient, profile), t = planTotals(plan.meals), sh = macroShare(t);
+  const s = start('Plano alimentar', patient, profile), t = planDay(plan), menus = menusOf(plan).filter(m => m.days.length && mealsOf(plan, m.id).length), sh = macroShare(t);
   s.doc.setFont('helvetica', 'bold').setFontSize(12).setTextColor(...DARK).text(s.doc.splitTextToSize(plan.title, W - 2 * M), M, s.y); s.y += 8;
   if (plan.start_date) para(s, `Período: ${fmtDate(plan.start_date)}${plan.end_date ? ` a ${fmtDate(plan.end_date)}` : ' em diante'}`);
-  if (showNutrition) table(s, ['Energia', 'Proteínas', 'Carboidratos', 'Gorduras', 'Fibras'], [[`${num(t.kcal, 0)} kcal`, `${num(t.p, 0)} g (${num(sh.p, 0)}%)`, `${num(t.c, 0)} g (${num(sh.c, 0)}%)`, `${num(t.f, 0)} g (${num(sh.f, 0)}%)`, `${num(t.fiber, 0)} g`]]);
-  plan.meals.forEach(m => {
+  if (showNutrition) table(s, [menus.length > 1 ? 'Média por dia' : 'Energia', 'Proteínas', 'Carboidratos', 'Gorduras', 'Fibras'], [[`${num(t.kcal, 0)} kcal`, `${num(t.p, 0)} g (${num(sh.p, 0)}%)`, `${num(t.c, 0)} g (${num(sh.c, 0)}%)`, `${num(t.f, 0)} g (${num(sh.f, 0)}%)`, `${num(t.fiber, 0)} g`]]);
+  menus.forEach((menu, k) => { if (menus.length > 1) { room(s, 90); s.doc.setFillColor(...SOFT).roundedRect(M, s.y, W - 2 * M, 9, 2, 2, 'F'); s.doc.setFont('helvetica', 'bold').setFontSize(12).setTextColor(...DARK).text(daysLabel(menu.days), M + 4, s.y + 6.1); s.y += 14; }
+   mealsOf(plan, menu.id).forEach(m => {
     room(s, 26); heading(s, `${m.time ? `${m.time.replace(':', 'h')}   ` : ''}${m.name}${showNutrition ? `   (${num(mealTotals(m).kcal, 0)} kcal)` : ''}`);
     if (m.items.length) table(s, null, m.items.flatMap(i => [[i.name, i.measure || '', `${num(i.grams)} g`], ...(i.subs || []).map(x => [{ content: `ou  ${x.name}`, styles: { textColor: MUTED, cellPadding: { top: 1.2, bottom: 1.2, left: 7, right: 2.5 } } }, { content: x.measure || '', styles: { textColor: MUTED } }, { content: `${num(swapGrams(i, x))} g`, styles: { textColor: MUTED } }])]), { columnStyles: { 1: { cellWidth: 50 }, 2: { cellWidth: 24, halign: 'right' } } });
     if (m.notes) { s.y -= 3; para(s, m.notes); }
-  });
+  }); });
   if (plan.meals.some(m => m.items.some(i => i.subs?.length))) para(s, 'Onde aparece "ou", escolha apenas uma das opções, na quantidade indicada.');
   if (plan.guidance) { heading(s, 'Orientações'); para(s, plan.guidance); }
   if (patient.allergies) { heading(s, 'Alergias registradas'); para(s, patient.allergies); }
+  signPro(s, profile);
   return finish(s, profile, showNutrition ? `Composição: ${TACO_SOURCE}` : '');
 }
 
@@ -135,11 +153,14 @@ export function reportPdf({ patient, profile, consultations, assessments, exams,
   const ex = exams.flatMap(e => (e.results?.items || []).map(i => [fmtDate(e.exam_date), i.name, `${num(i.value, 2)} ${i.unit || ''}`, i.ref || '', STATUS[evaluate(i, patient, e.exam_date).status]]));
   if (ex.length) { heading(s, 'Exames registrados'); table(s, ['Data', 'Exame', 'Resultado', 'Referência', 'Situação'], ex); para(s, 'Situação: comparação com a referência do laboratório ou, na falta dela, com a referência geral para adultos. Não é diagnóstico.'); }
   const cs = consultations.filter(x => x.status === 'done');
+  const dx = [...cs].sort(byDate('occurred_at')).reverse().find(x => x.anamnesis?.diagnosis);
+  if (dx) { heading(s, `Diagnóstico nutricional (${fmtDate(dx.occurred_at)})`); para(s, dx.anamnesis.diagnosis); }
   if (cs.length) para(s, `Consultas realizadas: ${cs.length}. Última em ${fmtDate([...cs].sort(byDate('occurred_at')).at(-1).occurred_at)}.`);
+  signPro(s, profile);
   return finish(s, profile);
 }
 export function guidancePdf({ title, text, patient, profile }) {
-  const s = start(title || 'Orientações', patient, profile); s.y += 2; text.split('\n').forEach(l => l.trim() ? para(s, l) : (s.y += 2));
+  const s = start(title || 'Orientações', patient, profile); s.y += 2; text.split('\n').forEach(l => l.trim() ? para(s, l) : (s.y += 2)); signPro(s, profile);
   return finish(s, profile);
 }
 
@@ -194,7 +215,34 @@ export function measureGuidePdf({ patient, profile }) {
   return finish(s, profile);
 }
 
-export const fileName = (kind, patient) => `${kind} ${fold(patient.full_name)}`.replace(/[^a-z0-9]+/gi, '-').toLowerCase() + `-${isoDate()}.pdf`;
+export function tclePdf({ patient, profile }) {
+  const s = start('Termo de consentimento', patient, profile), age = ageFrom(patient.birth_date);
+  para(s, 'Termo de Consentimento Livre e Esclarecido para atendimento nutricional on-line.');
+  TCLE.forEach(([t, x]) => { heading(s, t); para(s, x); });
+  room(s, 74); heading(s, 'Concordância'); para(s, TCLE_AGREE);
+  if (age != null && age < 18) para(s, 'Paciente menor de idade: a assinatura deve ser do responsável legal.');
+  para(s, 'Local e data: ________________________________________________');
+  sign(s, age != null && age < 18 ? 'Responsável legal' : patient.full_name, age != null && age < 18 ? `Por ${patient.full_name}` : 'Paciente');
+  if (profile.full_name) sign(s, profile.full_name, `Nutricionista${profile.crn ? `, ${crnText(profile)}` : ''}`, W - M - 74);
+  return finish(s, profile, 'Base: Resolução CFN nº 760/2023, Lei nº 13.709/2018 (LGPD) e Lei nº 14.510/2022.');
+}
+export function shoppingPdf({ list, weeks, patient, profile }) {
+  const s = start('Lista de compras', patient, profile); para(s, `Quantidades para ${weeks === 1 ? '1 semana' : `${weeks} semanas`} do plano alimentar.`);
+  list.forEach(g => { room(s, 24); heading(s, g.section); table(s, null, g.items.map(i => ['', i.name, weight(i.grams)]), { columnStyles: { 0: { cellWidth: 8 }, 2: { cellWidth: 28, halign: 'right' } }, didDrawCell: c => { if (c.column.index === 0) s.doc.setDrawColor(...MUTED).setLineWidth(.25).rect(c.cell.x + 2, c.cell.y + c.cell.height / 2 - 1.6, 3.2, 3.2, 'S'); } }); });
+  if (list.some(g => g.items.some(i => i.ready))) para(s, 'Alimentos cozidos, grelhados ou assados estão com o peso já prontos. Carnes perdem peso no preparo; arroz e feijão ganham.');
+  return finish(s, profile);
+}
+export function recipePdf({ recipe, profile }) {
+  const s = start(s0(recipe.title), null, profile), i = recipeInfo(recipe.data); s.y = 38;
+  para(s, `Rende ${recipe.data.servings} ${recipe.data.servings === 1 ? 'porção' : 'porções'} de ${num(i.portion, 0)} g.`);
+  heading(s, 'Ingredientes'); table(s, null, recipe.data.items.map(x => [x.name, x.measure || '', `${num(x.grams)} g`]), { columnStyles: { 1: { cellWidth: 50 }, 2: { cellWidth: 24, halign: 'right' } } });
+  if (recipe.data.steps) { heading(s, 'Modo de preparo'); recipe.data.steps.split('\n').filter(l => l.trim()).forEach(l => para(s, l)); }
+  heading(s, 'Informação por porção'); table(s, ['Energia', 'Proteínas', 'Carboidratos', 'Gorduras', 'Fibras'], [[`${num(i.serving.kcal, 0)} kcal`, ...['p', 'c', 'f', 'fiber'].map(k => `${num(i.serving[k])} g`)]]);
+  return finish(s, profile, `Composição: ${TACO_SOURCE}`);
+}
+const s0 = t => t.length > 42 ? `${t.slice(0, 40)}...` : t;
+
+export const fileName = (kind, patient) => `${kind} ${fold(patient?.full_name || '')}`.replace(/[^a-z0-9]+/gi, '-').toLowerCase() + `-${isoDate()}.pdf`;
 export async function deliver(doc, name) {
   const blob = doc.output('blob');
   if (isDemo && window.claude?.use) {

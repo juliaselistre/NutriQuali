@@ -9,9 +9,13 @@ import { answers } from '../lib/anamnesis';
 import Calculator from './Calculator';
 import PlanEditor, { newPlan } from './PlanEditor';
 import { ageFrom, byDate, fmtDate, fmtTime, isoDate, num, parseNum, SEX, toDate, toInput } from '../lib/format';
-import { bodyFatFromSkinfolds, calculateBmi, classifyBmi, planTotals, SKINFOLDS, waistHipRatio } from '../lib/nutrition';
+import { bodyFatFromSkinfolds, calculateBmi, classifyBmi, SKINFOLDS, waistHipRatio } from '../lib/nutrition';
 import { attention, evaluate, MARKERS, STATUS } from '../lib/exams';
-import { dealsLink, measuresLink } from '../lib/online';
+import ConsentCard from '../components/ConsentCard';
+import { PatientPayments } from '../components/Payments';
+import ShoppingModal from '../components/ShoppingModal';
+import { planDay } from '../lib/menus';
+import { dealsLink, measuresLink, questionsLink } from '../lib/online';
 import { checkFile } from '../lib/db';
 import { patientPlans } from '../lib/plans';
 import { usePdf } from '../lib/usePdf';
@@ -39,7 +43,7 @@ export default function PatientDetail({ id, tab, go }) {
 const useSorted = (table, p, key) => ofPatient(useStore().data[table], p.id).sort(byDate(key));
 
 function PlanLinks({ p, go }) {
-  const { data } = useStore(), { calc, meal, outdated } = patientPlans(data, p.id), open = k => go('pacientes', p.id, k), kcal = meal && planTotals(meal.meals).kcal;
+  const { data } = useStore(), { calc, meal, outdated } = patientPlans(data, p.id), open = k => go('pacientes', p.id, k), kcal = meal && planDay(meal).kcal;
   const w = ofPatient(data.body_assessments, p.id), need = [!['female', 'male'].includes(p.sex) && 'sexo', !p.birth_date && 'nascimento', !w.some(a => a.weight_kg) && 'peso', !w.some(a => a.height_cm) && 'altura'].filter(Boolean);
   return <section className="card links" aria-label="Planos do paciente">
     <div><header><h2>Plano nutricional</h2><Tag tone={calc ? 'good' : 'neutral'}>{calc ? 'Definido' : 'Pendente'}</Tag></header>
@@ -55,16 +59,18 @@ function Summary({ p, go }) {
   const { remove, say, db, data } = useStore(), [del, setDel] = useState(false);
   const as = useSorted('body_assessments', p, 'measured_at'), cs = useSorted('consultations', p, 'occurred_at'), last = as.at(-1), w = as.filter(a => a.weight_kg);
   const bmi = last && calculateBmi(last.weight_kg, last.height_cm), cls = classifyBmi(bmi, ageFrom(p.birth_date)), next = cs.find(c => c.status === 'scheduled' && isoDate(toDate(c.occurred_at)) >= isoDate()), prev = cs.filter(c => c.status === 'done').at(-1);
-  const contact = [['Telefone', p.phone], ['E-mail', p.email], ['Nascimento', p.birth_date && fmtDate(p.birth_date)], ['Objetivo', p.goals], ['Restrições', p.restrictions], ['Observações', p.notes], ['Consentimento LGPD', p.consent_at ? `Assinado em ${fmtDate(p.consent_at)}` : 'Não registrado']].filter(r => r[1]);
+  const contact = [['Telefone', p.phone], ['E-mail', p.email], ['Nascimento', p.birth_date && fmtDate(p.birth_date)], ['Objetivo', p.goals], ['Restrições', p.restrictions], ['Observações', p.notes]].filter(r => r[1]);
   const act = k => go('pacientes', p.id, k === 'consultas' ? 'atender-novo' : `${k}-novo`);
   return <>
     <div className="quick"><button className="btn" onClick={() => act('consultas')}><ClipboardPlus size={20} />Nova consulta</button><button className="btn" onClick={() => act('medidas')}><Ruler size={20} />Novas medidas</button><button className="btn" onClick={() => act('planos')}><Utensils size={20} />Novo cardápio</button></div>
+    {!p.consent_at && <ConsentCard p={p} />}
     <PlanLinks p={p} go={go} />
     <Attention p={p} exams={ofPatient(data.exams, p.id)} go={go} />
     <dl className="stats"><div><dt>Peso atual</dt><dd>{last?.weight_kg ? `${num(last.weight_kg)} kg` : '—'}</dd></div><div><dt>IMC</dt><dd>{num(bmi)}</dd>{bmi && <Tag tone={cls.tone}>{cls.label}</Tag>}</div><div><dt>Última consulta</dt><dd>{prev ? fmtDate(prev.occurred_at).slice(0, 5) : '—'}</dd></div><div><dt>Próxima consulta</dt><dd>{next ? fmtDate(next.occurred_at).slice(0, 5) : '—'}</dd></div></dl>
     <div className="cols"><section className="card"><h2>Peso</h2>{w.length > 1 ? <LineChart label="Peso" unit="kg" points={w.map(a => ({ x: a.measured_at, y: Number(a.weight_kg) }))} /> : <Empty title="Ainda sem evolução" text="O gráfico aparece com duas avaliações."><button className="btn small" onClick={() => go('pacientes', p.id, 'medidas')}>Registrar medidas</button></Empty>}</section>
       <section className="card"><h2>Cadastro</h2><dl className="info">{contact.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl></section>
-      <section className="card"><h2>Última conduta</h2><p className="pre">{prev?.clinical_notes || 'Nenhuma conduta registrada.'}</p></section></div>
+      <PatientPayments p={p} />{p.consent_at && <ConsentCard p={p} />}
+      <section className="card"><h2>Última conduta</h2><p className="pre">{prev?.anamnesis?.diagnosis && <><b>Diagnóstico:</b> {prev.anamnesis.diagnosis}{'\n'}</>}{prev?.clinical_notes || (prev?.anamnesis?.diagnosis ? '' : 'Nenhuma conduta registrada.')}</p></section></div>
     <button className="btn ghost danger-text" onClick={() => setDel(true)}><Trash2 size={17} />Excluir paciente</button>
     {del && <Confirm title={`Excluir ${p.full_name}?`} text="Isso apaga também consultas, medidas, exames, cálculos e planos, e não dá para desfazer. Para só tirar da lista, mude a situação para Inativo no cadastro. Verifique antes o prazo legal de guarda do prontuário." action="Excluir tudo" onClose={() => setDel(false)} onConfirm={async () => { await db.removeFiles(ofPatient(data.exams, p.id).map(e => e.file_path).filter(Boolean)); await remove('patients', p.id); say('Paciente excluído'); go('pacientes'); }} />}
   </>;
@@ -74,7 +80,9 @@ function Consultations({ p, go }) {
   const { remove, say, profile } = useStore(), all = useSorted('consultations', p, 'occurred_at').filter(c => c.status !== 'canceled'), list = [...all].reverse(), [form, setForm] = useState(null), [del, setDel] = useState(null), [pdf, busy] = usePdf();
   const attend = c => go('pacientes', p.id, `atender-${c ? c.id : 'novo'}`), next = c => all.find(x => x.status === 'scheduled' && x.occurred_at > c.occurred_at && toDate(x.occurred_at) > new Date());
   return <><div className="page-head sub"><h2>Consultas e anamnese</h2><button className="btn ghost" onClick={() => setForm({})}>Agendar</button><button className="btn" onClick={() => attend()}><Plus size={18} />Nova consulta</button></div>
+    {!all.some(c => c.status === 'done') && questionsLink(p, profile) && <div className="linkbar ok"><span>Antes da primeira consulta, o paciente pode adiantar as respostas pelo WhatsApp.</span><a className="btn small ghost" href={questionsLink(p, profile)} target="_blank" rel="noopener noreferrer">Enviar perguntas</a></div>}
     {list.length ? list.map((c, i) => { const deals = c.anamnesis?.agreements || [], kept = c.anamnesis?.kept || [], qa = answers(c), wa = deals.length > 0 && dealsLink(c, next(c), p, profile); return <article className="card visit" key={c.id}><header><div className="grow"><h3>{fmtDate(c.occurred_at)}</h3><small>{fmtTime(c.occurred_at)} · {c.kind || 'Consulta'}</small></div>{c.status === 'scheduled' && <Tag tone="warn">Agendada</Tag>}<button className="btn small ghost" onClick={() => attend(c)}>{c.status === 'scheduled' ? 'Atender' : 'Editar'}</button><button className="icon-btn" aria-label="Excluir consulta" onClick={() => setDel(c)}><Trash2 size={17} /></button></header>
+      {c.anamnesis?.diagnosis && <div><small>Diagnóstico nutricional</small><p className="pre">{c.anamnesis.diagnosis}</p></div>}
       {c.clinical_notes && <div><small>Conduta</small><p className="pre">{c.clinical_notes}</p></div>}
       {deals.length > 0 && <div><small>Combinados</small><ul className="dots">{deals.map(d => <li key={d}>{d}</li>)}</ul><div className="acts">{wa && <a className="btn small ghost" href={wa} target="_blank" rel="noopener noreferrer">Enviar no WhatsApp</a>}<button className="btn small ghost" disabled={busy} onClick={() => pdf('guidancePdf', { patient: p, title: 'Combinados da consulta', text: `Consulta de ${fmtDate(c.occurred_at)}\n\n${deals.map(d => `•  ${d}`).join('\n')}` }, 'combinados')}><FileDown size={16} />PDF</button></div></div>}
       {kept.length > 0 && <div><small>Cumpriu do combinado anterior</small><ul className="dots">{kept.map(d => <li key={d}>{d}</li>)}</ul></div>}
@@ -207,18 +215,22 @@ function Calcs({ p, go }) {
 function Plans({ p, startNew, go }) {
   const { data } = useStore(), list = useSorted('meal_plans', p, 'created_at').reverse(), [open, setOpen] = useState(() => startNew ? newPlan(data, p.id) : null), [copy, setCopy] = useState(false);
   if (open) return <PlanEditor plan={open} patient={p} go={go} onBack={() => setOpen(null)} />;
-  const others = data.meal_plans.filter(m => m.patient_id !== p.id);
+  const others = data.meal_plans.filter(m => m.patient_id !== p.id), models = data.library.filter(x => x.kind === 'plan');
+  const fromModel = x => setOpen({ ...newPlan(data, p.id), title: x.title, ...JSON.parse(JSON.stringify(x.data)) });
   const dup = m => setOpen({ ...JSON.parse(JSON.stringify(m)), id: undefined, created_at: undefined, updated_at: undefined, patient_id: p.id, title: m.patient_id === p.id ? `${m.title} (cópia)` : m.title, status: 'draft', start_date: isoDate(), end_date: null, ...(m.patient_id !== p.id ? { energy_kcal: newPlan(data, p.id).energy_kcal, macro_targets: newPlan(data, p.id).macro_targets } : {}) });
   return <><div className="page-head sub"><h2>Planos alimentares</h2><button className="btn" onClick={() => setOpen(newPlan(data, p.id))}><Plus size={18} />Novo plano</button></div>
-    {list.length ? <section className="card flush"><ul className="rows with-act">{list.map(m => <li key={m.id}><button onClick={() => setOpen(m)}><span className="grow"><b>{m.title}</b><small>{num(planTotals(m.meals).kcal, 0)} kcal · {m.meals.length} refeições{m.start_date ? ` · desde ${fmtDate(m.start_date)}` : ''}</small></span><Tag tone={m.status === 'active' ? 'good' : 'neutral'}>{{ active: 'Em uso', draft: 'Rascunho', archived: 'Arquivado' }[m.status]}</Tag></button><button className="icon-btn" aria-label={`Duplicar ${m.title}`} onClick={() => dup(m)}><Copy size={17} /></button></li>)}</ul></section> : <section className="card"><Empty title="Nenhum plano ainda" text="O plano novo já vem com cinco refeições para preencher." /></section>}
-    {others.length > 0 && <><button className="btn ghost" onClick={() => setCopy(!copy)} aria-expanded={copy}><Copy size={17} />Partir do plano de outro paciente</button>{copy && <section className="card flush"><ul className="rows">{others.map(m => <li key={m.id}><button onClick={() => dup(m)}><span className="grow"><b>{m.title}</b><small>{data.patients.find(x => x.id === m.patient_id)?.full_name} · {num(planTotals(m.meals).kcal, 0)} kcal</small></span></button></li>)}</ul></section>}</>}</>;
+    {list.length ? <section className="card flush"><ul className="rows with-act">{list.map(m => <li key={m.id}><button onClick={() => setOpen(m)}><span className="grow"><b>{m.title}</b><small>{num(planDay(m).kcal, 0)} kcal · {m.meals.length} refeições{m.start_date ? ` · desde ${fmtDate(m.start_date)}` : ''}</small></span><Tag tone={m.status === 'active' ? 'good' : 'neutral'}>{{ active: 'Em uso', draft: 'Rascunho', archived: 'Arquivado' }[m.status]}</Tag></button><button className="icon-btn" aria-label={`Duplicar ${m.title}`} onClick={() => dup(m)}><Copy size={17} /></button></li>)}</ul></section> : <section className="card"><Empty title="Nenhum plano ainda" text="O plano novo já vem com cinco refeições para preencher." /></section>}
+    {models.length > 0 && <section className="card flush"><h2 className="pad">Começar de um modelo</h2><ul className="rows">{models.map(x => <li key={x.id}><button onClick={() => fromModel(x)}><span className="grow"><b>{x.title}</b><small>{num(planDay(x.data).kcal, 0)} kcal por dia</small></span><Plus size={18} /></button></li>)}</ul></section>}
+    {others.length > 0 && <><button className="btn ghost" onClick={() => setCopy(!copy)} aria-expanded={copy}><Copy size={17} />Partir do plano de outro paciente</button>{copy && <section className="card flush"><ul className="rows">{others.map(m => <li key={m.id}><button onClick={() => dup(m)}><span className="grow"><b>{m.title}</b><small>{data.patients.find(x => x.id === m.patient_id)?.full_name} · {num(planDay(m).kcal, 0)} kcal</small></span></button></li>)}</ul></section>}</>}</>;
 }
 
 function Documents({ p, go }) {
-  const { data } = useStore(), [pdf, busy] = usePdf(), [g, setG] = useState({ title: 'Orientações nutricionais', text: '' }), of = t => ofPatient(data[t], p.id), as = of('body_assessments').sort(byDate('measured_at')), plans = of('meal_plans').sort(byDate('created_at')).reverse();
+  const { data } = useStore(), [shop, setShop] = useState(null), texts = data.library.filter(x => x.kind === 'guidance'), [pdf, busy] = usePdf(), [g, setG] = useState({ title: 'Orientações nutricionais', text: '' }), of = t => ofPatient(data[t], p.id), as = of('body_assessments').sort(byDate('measured_at')), plans = of('meal_plans').sort(byDate('created_at')).reverse();
   const docs = [['Relatório nutricional', 'Resumo clínico, medidas, cálculos e exames', () => pdf('reportPdf', { patient: p, consultations: of('consultations'), assessments: as, exams: of('exams'), calcs: of('energy_calculations') }, 'relatorio'), true], ['Avaliação antropométrica', as.length ? `Última, de ${fmtDate(as.at(-1).measured_at)}` : 'Precisa de uma avaliação', () => pdf('assessmentPdf', { patient: p, assessment: as.at(-1) }, 'avaliacao'), as.length], ['Relatório de evolução', as.length > 1 ? `Gráficos de ${as.length} avaliações` : 'Precisa de duas avaliações', () => pdf('evolutionPdf', { patient: p, assessments: as }, 'evolucao'), as.length > 1],
+    ['Termo de consentimento', p.consent_at ? `Aceito em ${fmtDate(p.consent_at)}` : 'Atendimento on-line e uso dos dados', () => pdf('tclePdf', { patient: p }, 'termo-de-consentimento'), true],
     ['Guia de medidas em casa', 'Como se pesar e medir, com desenho', () => pdf('measureGuidePdf', { patient: p }, 'guia-de-medidas'), true],
-    ...plans.filter(m => m.status !== 'archived').map(m => [`Plano: ${m.title}`, 'Versão para entregar ao paciente', () => pdf('mealPlanPdf', { patient: p, plan: m }, 'plano-alimentar'), true])];
+    ...plans.filter(m => m.status !== 'archived').map(m => [`Plano: ${m.title}`, 'Versão para entregar ao paciente', () => pdf('mealPlanPdf', { patient: p, plan: m }, 'plano-alimentar'), true]),
+    ...plans.filter(m => m.status === 'active').map(m => ['Lista de compras', 'Somada a partir do plano em uso', () => setShop(m), true])];
   return <><div className="page-head sub"><h2>Documentos em PDF</h2></div><section className="card flush"><ul className="rows">{docs.map(([t, s, fn, ok]) => <li key={t}><button disabled={!ok || busy} onClick={fn}><span className="grow"><b>{t}</b><small>{s}</small></span><FileDown size={19} /></button></li>)}</ul></section>
-    <section className="card"><h2>Orientações por escrito</h2><div className="form"><Field label="Título" full><input value={g.title} onChange={e => setG({ ...g, title: e.target.value })} /></Field><Field label="Texto" full><textarea rows="6" value={g.text} onChange={e => setG({ ...g, text: e.target.value })} /></Field></div><button className="btn" disabled={busy || !g.text.trim()} onClick={() => pdf('guidancePdf', { patient: p, ...g }, 'orientacoes')}><FileDown size={18} />Gerar PDF</button><p className="hint">Seu nome e CRN saem no topo de cada PDF. <button className="inline" onClick={() => go('ajustes')}>Conferir dados</button></p></section></>;
+    <section className="card"><h2>Orientações por escrito</h2><div className="form"><Field label="Usar um modelo" full hint={texts.length ? null : 'Guarde seus textos em Modelos para reaproveitar aqui.'}><select value="" onChange={e => { const x = texts.find(y => y.id === e.target.value); if (x) setG({ title: x.title, text: x.data.text }); }}><option value="">Escrever do zero</option>{texts.map(x => <option key={x.id} value={x.id}>{x.title}</option>)}</select></Field><Field label="Título" full><input value={g.title} onChange={e => setG({ ...g, title: e.target.value })} /></Field><Field label="Texto" full><textarea rows="6" value={g.text} onChange={e => setG({ ...g, text: e.target.value })} /></Field></div><button className="btn" disabled={busy || !g.text.trim()} onClick={() => pdf('guidancePdf', { patient: p, ...g }, 'orientacoes')}><FileDown size={18} />Gerar PDF</button><p className="hint">Seu nome e CRN saem no topo de cada PDF. <button className="inline" onClick={() => go('ajustes')}>Conferir dados</button></p></section>{shop && <ShoppingModal plan={shop} patient={p} onClose={() => setShop(null)} />}</>;
 }

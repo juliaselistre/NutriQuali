@@ -4,6 +4,7 @@ import { useStore, ofPatient } from '../lib/store';
 import { Bars, Empty, Avatar, Spark } from '../components/ui';
 import { Food, Pattern } from '../components/Foods';
 import { missingText, patientPlans } from '../lib/plans';
+import { brl, statusOf } from '../lib/money';
 import { safeLink } from '../lib/online';
 import { byDate, fmtDate, fmtTime, isoDate, num, toDate } from '../lib/format';
 
@@ -31,9 +32,10 @@ export default function Dashboard({ go }) {
   const limit = isoDate(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 60));
   const care = [
     ...late.map(c => ({ key: c.id, food: 'cenoura', title: name(c.patient_id), text: `Consulta de ${fmtDate(c.occurred_at).slice(0, 5)} sem registro`, on: () => go('pacientes', c.patient_id, `atender-${c.id}`) })),
+    ...active.map(p => ({ p, due: ofPatient(data.payments, p.id).filter(x => statusOf(x) === 'late') })).filter(x => x.due.length).map(({ p, due }) => ({ key: `d${p.id}`, food: 'banana', title: p.full_name, text: `Pagamento em atraso: ${brl(due.reduce((t, x) => t + Number(x.amount), 0))}`, on: () => go('financeiro') })),
     ...active.filter(p => p.birth_date && daysToBirthday(p.birth_date, now) <= 7).map(p => { const n = daysToBirthday(p.birth_date, now); return { key: `b${p.id}`, food: 'cereja', title: p.full_name, text: n === 0 ? 'Faz aniversário hoje' : n === 1 ? 'Faz aniversário amanhã' : `Faz aniversário em ${n} dias`, on: () => go('pacientes', p.id) }; }),
     ...data.meal_plans.filter(m => m.status === 'active' && m.end_date && m.end_date <= isoDate(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 7)) && patient(m.patient_id)?.active).map(m => ({ key: m.id, food: 'brocolis', title: name(m.patient_id), text: m.end_date < today ? 'Plano alimentar vencido' : `Plano alimentar termina em ${fmtDate(m.end_date).slice(0, 5)}`, on: () => go('pacientes', m.patient_id, 'planos') })),
-    ...active.map(p => ({ p, text: missingText(patientPlans(data, p.id)) })).filter(x => x.text).map(({ p, text }) => ({ key: `v${p.id}`, food: 'maca', title: p.full_name, text, on: () => go('pacientes', p.id) })),
+    ...active.map(p => ({ p, text: [!p.consent_at && 'Termo de consentimento pendente', missingText(patientPlans(data, p.id))].filter(Boolean).join('. ') })).filter(x => x.text).map(({ p, text }) => ({ key: `v${p.id}`, food: 'maca', title: p.full_name, text, on: () => go('pacientes', p.id) })),
     ...active.map(p => ({ p, last: ofPatient(done, p.id).map(day).sort().at(-1) })).filter(x => x.last && x.last < limit && !ofPatient(sched, x.p.id).length).sort((a, b) => a.last.localeCompare(b.last)).map(({ p, last }) => ({ key: `r${p.id}`, food: 'ramo', title: p.full_name, text: `Sem retorno há ${Math.round((toDate(today) - toDate(last)) / DAY)} dias`, on: () => go('pacientes', p.id) })),
   ];
   const evo = active.map(p => { const l = ofPatient(data.body_assessments, p.id).filter(a => a.weight_kg).sort(byDate('measured_at')); return l.length > 1 && { p, to: l.at(-1), from: l[0], diff: l.at(-1).weight_kg - l[0].weight_kg, values: l.map(a => Number(a.weight_kg)) }; }).filter(Boolean).sort((a, b) => b.to.measured_at.localeCompare(a.to.measured_at)).slice(0, 4);
@@ -47,7 +49,7 @@ export default function Dashboard({ go }) {
       {first && <article className="next"><span>{label(first)} · {first.kind || 'Consulta'}</span><strong>{fmtTime(first.occurred_at)}</strong><b>{name(first.patient_id)}</b><div className="next-acts">{safeLink(first.meeting_url) && <a className="btn call" href={safeLink(first.meeting_url)} target="_blank" rel="noopener noreferrer"><Video size={18} />Entrar na chamada</a>}<button className={`btn${safeLink(first.meeting_url) ? ' ghost' : ''}`} onClick={() => go('pacientes', first.patient_id, `atender-${first.id}`)}>Atender</button><button className="btn ghost" onClick={() => go('pacientes', first.patient_id)}>Ver ficha</button></div></article>}
     </section>
 
-    <nav className="tiles" aria-label="Atalhos">{[['Novo paciente', 'morango', 'pacientes', 'novo'], ['Agendar', 'limao', 'agenda', 'novo'], ['Calcular', 'maca', 'calculadora', null], ['Alimentos', 'abacate', 'alimentos', null]].map(([l, f, page, tab]) => <button key={l} onClick={() => go(page, null, tab)}><Food name={f} size={38} /><span>{l}</span></button>)}</nav>
+    <nav className="tiles" aria-label="Atalhos">{[['Novo paciente', 'morango', 'pacientes', 'novo'], ['Agendar', 'limao', 'agenda', 'novo'], ['Cobrança', 'banana', 'financeiro', 'novo'], ['Modelos', 'abacate', 'modelos', null]].map(([l, f, page, tab]) => <button key={l} onClick={() => go(page, null, tab)}><Food name={f} size={38} /><span>{l}</span></button>)}</nav>
 
     {!data.patients.length ? <section className="card welcome"><Food name="morango" size={92} /><h2>Tudo pronto para começar</h2><p>Cadastre o primeiro paciente. A agenda, os lembretes e a evolução aparecem aqui conforme os registros forem feitos.</p><button className="btn" onClick={() => go('pacientes', null, 'novo')}>Cadastrar paciente</button></section> : <div className="cols">
       <section className="card"><h2>Lembretes</h2>{care.length ? <ul className="rows care">{care.slice(0, allCare ? undefined : 5).map(c => <li key={c.key}><button onClick={c.on}><Food name={c.food} size={30} /><span className="grow"><b>{c.title}</b><small>{c.text}</small></span><ChevronRight size={18} /></button></li>)}{!allCare && care.length > 5 && <li><button className="more-btn" onClick={() => setAllCare(true)}>Ver os {care.length} lembretes</button></li>}</ul> : <Empty title="Tudo em dia" text="Consultas sem registro, aniversários, planos faltando ou vencendo e pacientes sem retorno aparecem aqui." />}</section>

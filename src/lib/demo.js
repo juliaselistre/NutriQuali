@@ -23,9 +23,11 @@ export function demoTables() {
       P('p2', 'Rafael Exemplo Nunes', '1995-09-30', 'male', 'Ganho de massa muscular'),
       P('p3', 'Célia Exemplo Prado', '1957-01-22', 'female', 'Controle glicêmico', { restrictions: 'Evitar açúcar adicionado' }),
       P('p4', 'Tiago Exemplo Moura', '1979-11-05', 'male', 'Reeducação alimentar'),
-      P('p5', 'Bruna Exemplo Leal', soon(3), 'female', 'Alimentação vegetariana equilibrada', { restrictions: 'Vegetariana' }),
+      P('p5', 'Bruna Exemplo Leal', soon(3), 'female', 'Alimentação vegetariana equilibrada', { restrictions: 'Vegetariana', consent_at: null }),
       P('p6', 'Otávio Exemplo Reis', '1984-02-09', 'male', 'Acompanhamento concluído', { active: false }),
     ],
+    payments: [{ id: 'y1', patient_id: 'p1', description: 'Pacote de 4 consultas', amount: 600, due_date: day(-96), paid_at: day(-96), method: 'Pix', sessions: 4, issued_at: day(-96) }, { id: 'y2', patient_id: 'p2', description: 'Consulta', amount: 180, due_date: day(-8), paid_at: null, method: 'Pix', sessions: null, issued_at: day(-40) }],
+    library: [],
     consultations: [
       C('c1', 'p1', at(-96, 9), 'done', 'Primeira consulta', { complaint: 'Cansaço no fim da tarde', habits: 'Pula o café da manhã 3 vezes por semana', water: 'Menos de 1 litro', sleep: '6 a 7 horas', activity: '1 a 2 vezes por semana', bowel: 'Todo dia' }, 'Combinado incluir café da manhã e fracionar refeições.'),
       C('c2', 'p1', at(-64, 9), 'done', 'Retorno', { water: '1,5 litro', activity: 'Caminhada 3x por semana' }, 'Boa adesão. Relata mais disposição pela manhã.'),

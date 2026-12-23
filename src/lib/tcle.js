@@ -1,0 +1,12 @@
+// Termo de consentimento para atendimento on-line. Texto próprio, com os pontos pedidos pelo CFN
+// (Resolução CFN 760/2023 e Manual Prático de Telenutrição). Comparar com o modelo anexo à resolução.
+export const TCLE = [
+  ['Sobre o atendimento', 'O acompanhamento nutricional será feito a distância, por videochamada e mensagens. O atendimento presencial continua sendo a referência, e você pode escolher outra forma de atendimento ou outro profissional a qualquer momento.'],
+  ['O que é possível', 'Avaliar seus hábitos, sua saúde e seus objetivos, analisar exames que você enviar, definir metas, elaborar seu plano alimentar e acompanhar sua evolução.'],
+  ['Limitações', 'Pela internet é mais difícil observar sinais físicos e a linguagem do corpo. O peso e as medidas são informados por você e podem ter diferença em relação a uma avaliação presencial. Também podem ocorrer falhas de conexão, e nesse caso a consulta será retomada ou remarcada. Se a nutricionista entender que o atendimento on-line não é suficiente para o seu caso, ela vai orientar uma avaliação presencial ou outro profissional.'],
+  ['Suas responsabilidades', 'Dar informações verdadeiras e completas sobre sua saúde, alergias, medicamentos e suplementos, avisar sobre mudanças e escolher um lugar reservado para a consulta. Este acompanhamento não substitui o atendimento médico. Em caso de urgência, procure um serviço de saúde ou ligue 192.'],
+  ['Sigilo e gravação', 'A consulta é confidencial. Nenhuma das partes pode gravar, fotografar a tela ou compartilhar o atendimento. Uma gravação só pode acontecer com acordo prévio, por escrito.'],
+  ['Seus dados', 'Seus dados pessoais e de saúde serão usados apenas para o seu acompanhamento nutricional e ficarão registrados em prontuário eletrônico, com acesso restrito, pelo prazo de guarda previsto nas normas. Eles não serão divulgados sem sua autorização, salvo por obrigação legal. Conforme a Lei Geral de Proteção de Dados (Lei nº 13.709/2018), você pode pedir acesso, cópia e correção dos seus dados. Nenhuma plataforma digital é totalmente livre de riscos.'],
+  ['Seu direito de desistir', 'Você pode retirar este consentimento e encerrar o atendimento quando quiser, avisando a nutricionista. Os registros já feitos continuam guardados pelo prazo das normas.'],
+];
+export const TCLE_AGREE = 'Li este termo, pude tirar minhas dúvidas e concordo com o atendimento nutricional on-line e com o uso dos meus dados nas condições descritas.';

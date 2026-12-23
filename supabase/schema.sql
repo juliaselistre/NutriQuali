@@ -176,3 +176,33 @@ alter table public.nutri_consultations add column if not exists meeting_url text
 alter table public.nutri_professional_profiles add column if not exists meeting_url text;
 alter table public.nutri_body_assessments add column if not exists measured_by text;
 alter table public.nutri_professional_profiles add column if not exists photo text;
+
+-- Termo de consentimento, cardápios por dia, financeiro e modelos.
+alter table public.nutri_patients add column if not exists consent_how text;
+alter table public.nutri_patients add column if not exists consent_by text;
+alter table public.nutri_professional_profiles add column if not exists crn_region text;
+alter table public.nutri_professional_profiles add column if not exists pix_key text;
+alter table public.nutri_professional_profiles add column if not exists session_price numeric(10,2);
+alter table public.nutri_meal_plans add column if not exists menus jsonb;
+create table if not exists public.nutri_payments (
+ id uuid primary key default gen_random_uuid(), owner_id uuid not null references auth.users(id) on delete cascade,
+ patient_id uuid not null references public.nutri_patients(id) on delete cascade, description text not null, amount numeric(10,2) not null check (amount > 0),
+ due_date date not null, paid_at date, method text, sessions integer, issued_at date not null default current_date, created_at timestamptz not null default now()
+);
+create table if not exists public.nutri_library (
+ id uuid primary key default gen_random_uuid(), owner_id uuid not null references auth.users(id) on delete cascade,
+ kind text not null check (kind in ('plan','meal','guidance','recipe')), title text not null, data jsonb not null default '{}'::jsonb, created_at timestamptz not null default now()
+);
+create index if not exists nutri_payments_patient_idx on public.nutri_payments(patient_id, due_date);
+create index if not exists nutri_payments_owner_idx on public.nutri_payments(owner_id, due_date);
+create index if not exists nutri_library_owner_idx on public.nutri_library(owner_id, kind);
+drop trigger if exists payments_patient_owner on public.nutri_payments;
+create trigger payments_patient_owner before insert or update on public.nutri_payments for each row execute function public.nutri_check_patient_owner();
+alter table public.nutri_payments enable row level security;
+alter table public.nutri_library enable row level security;
+drop policy if exists payments_owner_only on public.nutri_payments;
+create policy payments_owner_only on public.nutri_payments for all to authenticated using((select auth.uid())=owner_id) with check((select auth.uid())=owner_id);
+drop policy if exists library_owner_only on public.nutri_library;
+create policy library_owner_only on public.nutri_library for all to authenticated using((select auth.uid())=owner_id) with check((select auth.uid())=owner_id);
+grant select, insert, update, delete on public.nutri_payments, public.nutri_library to authenticated;
+revoke all on public.nutri_payments, public.nutri_library from anon;

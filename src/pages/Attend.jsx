@@ -6,6 +6,7 @@ import { clean, FIRST, hasValue, isReturn, RECALL_MEALS, RETURN } from '../lib/a
 import { ageFrom, byDate, fmtDate, isoDate, isoTime, num, parseNum, toDate } from '../lib/format';
 import { safeLink } from '../lib/online';
 import { patientPlans } from '../lib/plans';
+import { calculateBmi, classifyBmi } from '../lib/nutrition';
 import { guard } from '../lib/guard';
 
 function Choices({ label, options, value, multi, onChange }) {
@@ -42,6 +43,7 @@ export default function Attend({ p, consultId, go }) {
   const ret = isReturn(f.kind), sections = ret ? RETURN : FIRST, editing = c?.status === 'done';
   const before = all.filter(x => x.status === 'done' && x.id !== c?.id && x.occurred_at < new Date(`${f.date || isoDate()}T${f.time || '23:59'}:59`).toISOString()).at(-1);
   const bodies = ofPatient(data.body_assessments, p.id).sort(byDate('measured_at')), lastW = bodies.filter(b => b.weight_kg).at(-1), lastH = bodies.filter(b => b.height_cm).at(-1), { calc } = patientPlans(data, p.id);
+  const bmi = calculateBmi(lastW?.weight_kg, lastH?.height_cm);
   const deals = f.a.agreements?.length ? f.a.agreements : [''], promised = before?.anamnesis?.agreements || [], kept = f.a.kept || [];
   const link = c?.status === 'scheduled' ? safeLink(c.meeting_url) : '';
   const setDeal = (i, v) => answer('agreements', deals.map((x, j) => j === i ? v : x));
@@ -75,18 +77,20 @@ export default function Attend({ p, consultId, go }) {
   };
   const part = (title, i, count, body) => <section className={`card part${open === i ? ' open' : ''}`} key={title} ref={el => { refs.current[i] = el; }}>
     <button type="button" className="part-head" aria-expanded={open === i} onClick={() => open === i ? setOpen(-1) : step(i)}><span>{title}</span><small>{count ? `${count} ${count === 1 ? 'resposta' : 'respostas'}` : ''}</small></button>
-    {open === i && <div className="form">{body}{i < sections.length && <button type="button" className="btn ghost full" onClick={() => step(i + 1)}>Próxima: {sections[i + 1]?.[0] || 'Conduta'}</button>}</div>}</section>;
+    {open === i && <div className="form">{body}{i < sections.length && <button type="button" className="btn ghost full" onClick={() => step(i + 1)}>Próxima: {sections[i + 1]?.[0] || 'Diagnóstico e conduta'}</button>}</div>}</section>;
 
   const last = sections.length;
   return <form className="attend" onSubmit={submit} noValidate>
     <div className="page-head"><button type="button" className="btn ghost" onClick={() => go('pacientes', p.id, 'consultas')}><ArrowLeft size={18} />Ficha</button><span className="grow" />{link && <a className="btn ghost" href={link} target="_blank" rel="noopener noreferrer"><Video size={18} />Chamada</a>}<button className="btn wide-only" disabled={busy}>{busy ? 'Salvando…' : 'Salvar consulta'}</button></div>
     <header><h1>{p.full_name}</h1><p>{editing ? 'Editando consulta' : 'Consulta em andamento'}</p></header>
+    {!p.consent_at && !editing && <p className="alert"><b>Termo de consentimento pendente.</b> O aceite precisa ser registrado antes do primeiro atendimento, no Resumo da ficha.</p>}
     {p.allergies && <p className="alert allergy"><b>Alergia:</b> {p.allergies}</p>}
     <div className="attend-grid"><div>
       <section className="card"><div className="form three"><Field label="Tipo"><select value={f.kind} onChange={e => { change({ kind: e.target.value }); setOpen(0); }}>{['Primeira consulta', 'Retorno', 'Reavaliação', 'Alta'].concat(['Primeira consulta', 'Retorno', 'Reavaliação', 'Alta'].includes(f.kind) ? [] : [f.kind]).map(k => <option key={k}>{k}</option>)}</select></Field><Field label="Data"><input type="date" max={isoDate()} value={f.date} onChange={e => change({ date: e.target.value })} /></Field><Field label="Horário"><input type="time" value={f.time} onChange={e => change({ time: e.target.value })} /></Field></div></section>
       {ret && promised.length > 0 && <section className="card"><h2>Combinados da última consulta</h2><p className="hint">Marque o que o paciente conseguiu fazer.</p>{promised.map(t => <label className="check" key={t}><input type="checkbox" checked={kept.includes(t)} onChange={e => answer('kept', e.target.checked ? [...kept, t] : kept.filter(x => x !== t))} />{t}</label>)}</section>}
       {sections.map(([title, qs], i) => part(title, i, qs.filter(q => hasValue(f.a[q.key])).length, qs.map(field)))}
-      {part('Conduta', last, (f.notes.trim() ? 1 : 0) + (hasValue(f.a.agreements) ? 1 : 0), <>
+      {part('Diagnóstico e conduta', last, (hasValue(f.a.diagnosis) ? 1 : 0) + (f.notes.trim() ? 1 : 0) + (hasValue(f.a.agreements) ? 1 : 0), <>
+        <Field label="Diagnóstico nutricional" hint="Fica no prontuário e no relatório." full><textarea rows="2" value={f.a.diagnosis || ''} onChange={e => answer('diagnosis', e.target.value)} /></Field>
         <Field label="Conduta e observações" hint="Só você vê. Não vai para o paciente." full><textarea rows="4" value={f.notes} onChange={e => change({ notes: e.target.value })} /></Field>
         <fieldset className="deals full"><legend>Combinados com o paciente</legend><p className="hint">Um por linha. Podem ser enviados pelo WhatsApp e aparecem no próximo retorno.</p>{deals.map((d, i) => <div key={i}><input aria-label={`Combinado ${i + 1}`} placeholder={i ? '' : 'Ex.: incluir uma fruta no café da manhã'} value={d} onChange={e => setDeal(i, e.target.value)} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); if (d.trim()) answer('agreements', [...deals, '']); } }} /><button type="button" className="icon-btn" aria-label={`Remover combinado ${i + 1}`} onClick={() => answer('agreements', deals.filter((_, j) => j !== i))}><Trash2 size={17} /></button></div>)}<button type="button" className="btn small ghost" onClick={() => answer('agreements', [...deals, ''])}><Plus size={16} />Combinado</button></fieldset>
         {!editing && <><Field label="Peso informado hoje" hint="Opcional. Entra na evolução."><NumInput unit="kg" value={f.weight} onChange={e => change({ weight: e.target.value })} /></Field>
@@ -95,7 +99,7 @@ export default function Attend({ p, consultId, go }) {
       </>)}
       {error && <p className="alert" role="alert">{error}</p>}
     </div>
-    <aside className="card context"><h2>Sobre o paciente</h2><dl className="info">{[['Idade', ageFrom(p.birth_date) != null && `${ageFrom(p.birth_date)} anos`], ['Objetivo', p.goals], ['Restrições', p.restrictions], ['Último peso', lastW && `${num(lastW.weight_kg)} kg em ${fmtDate(lastW.measured_at)}`], ['Meta de energia', calc && `${num(calc.results.vet, 0)} kcal`], ['Observações', p.notes]].filter(r => r[1]).map(([k, v]) => <div key={k}><dt>{k}</dt><dd className="pre">{v}</dd></div>)}</dl>
+    <aside className="card context"><h2>Sobre o paciente</h2><dl className="info">{[['Idade', ageFrom(p.birth_date) != null && `${ageFrom(p.birth_date)} anos`], ['Objetivo', p.goals], ['Restrições', p.restrictions], ['Último peso', lastW && `${num(lastW.weight_kg)} kg em ${fmtDate(lastW.measured_at)}`], ['IMC', bmi && `${num(bmi)}, ${classifyBmi(bmi, ageFrom(p.birth_date)).label.toLowerCase()}`], ['Meta de energia', calc && `${num(calc.results.vet, 0)} kcal`], ['Observações', p.notes]].filter(r => r[1]).map(([k, v]) => <div key={k}><dt>{k}</dt><dd className="pre">{v}</dd></div>)}</dl>
       {before && <><h2>Consulta de {fmtDate(before.occurred_at)}</h2><p className="pre">{before.clinical_notes || 'Sem conduta registrada.'}</p></>}</aside></div>
     <div className="dock"><p className="grow">{dirty ? 'Ainda não salvo' : editing ? 'Sem mudanças' : 'Pronta para preencher'}</p><button className="btn" disabled={busy}>{busy ? 'Salvando…' : 'Salvar consulta'}</button></div>
   </form>;

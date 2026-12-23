@@ -2,7 +2,7 @@ import { supabase } from './supabase';
 import { demoTables } from './demo';
 
 export const isDemo = import.meta.env.VITE_DEMO === '1';
-export const TABLES = ['patients', 'consultations', 'body_assessments', 'exams', 'meal_plans', 'energy_calculations'];
+export const TABLES = ['patients', 'consultations', 'body_assessments', 'exams', 'meal_plans', 'energy_calculations', 'payments', 'library'];
 const uid = () => crypto.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(16).slice(2)}`;
 const MAX_FILE = 10 * 1024 * 1024;
 const TYPES = { 'application/pdf': 'pdf', 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
