@@ -43,7 +43,7 @@ export default function Dashboard({ go }) {
     <section className="hero"><Pattern scale={.85} />
       <div className="hero-text"><p className="date">{now.toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' })}</p><h1>{hello}{who ? `, ${who}` : ''}</h1>
         <p>{todays.length ? `${plural(todays.length, 'consulta', 'consultas')} hoje` : 'Sem consultas hoje'}{care.length ? ` e ${plural(care.length, 'lembrete', 'lembretes')}` : ''}.</p></div>
-      <button className="me" aria-label="Ajustes" onClick={() => go('ajustes')}><Avatar name={profile.full_name || 'N'} /></button>
+      <button className="me" aria-label="Ajustes" onClick={() => go('ajustes')}><Avatar name={profile.full_name || 'N'} photo={profile.photo} /></button>
       {first && <article className="next"><span>{label(first)} · {first.kind || 'Consulta'}</span><strong>{fmtTime(first.occurred_at)}</strong><b>{name(first.patient_id)}</b><div className="next-acts">{safeLink(first.meeting_url) && <a className="btn call" href={safeLink(first.meeting_url)} target="_blank" rel="noopener noreferrer"><Video size={18} />Entrar na chamada</a>}<button className={`btn${safeLink(first.meeting_url) ? ' ghost' : ''}`} onClick={() => go('pacientes', first.patient_id, `atender-${first.id}`)}>Atender</button><button className="btn ghost" onClick={() => go('pacientes', first.patient_id)}>Ver ficha</button></div></article>}
     </section>
 

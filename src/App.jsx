@@ -4,7 +4,7 @@ import { hasSupabaseConfig, supabase } from './lib/supabase';
 import { isDemo } from './lib/db';
 import { StoreProvider, useStore } from './lib/store';
 import { guard } from './lib/guard';
-import { Confirm, Field } from './components/ui';
+import { Avatar, Confirm, Field } from './components/ui';
 import { Pattern } from './components/Foods';
 import Dashboard from './pages/Dashboard';
 import Patients from './pages/Patients';
@@ -20,7 +20,7 @@ const parse = () => { const [page, id, tab] = location.hash.startsWith('#/') ? l
 export const Brand = () => <span className="brand"><svg viewBox="0 0 40 40" width="30" height="30" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="20" cy="20" r="17" /><path d="M12 27c-1-10 5-15 16-15 0 10-5 16-14 14M12 28c3-5 6-8 11-11" /></svg>NutriQuali</span>;
 
 function Shell({ email, onLogin }) {
-  const { data, error, toast, load } = useStore(), [r, setR] = useState(() => isDemo ? { page: 'inicio', id: null, tab: null } : parse());
+  const { data, error, toast, load, profile } = useStore(), [r, setR] = useState(() => isDemo ? { page: 'inicio', id: null, tab: null } : parse());
   const [pending, setPending] = useState(null);
   const go = useCallback((page, id = null, tab = null) => {
     if (guard.dirty) { setPending([page, id, tab]); return; }
@@ -40,7 +40,7 @@ function Shell({ email, onLogin }) {
     const props = { go, startNew: r.tab === 'novo' };
     return { inicio: <Dashboard {...props} />, pacientes: <Patients {...props} />, agenda: <Agenda {...props} />, alimentos: <Foods />, calculadora: <Calculator go={go} />, ajustes: <Settings go={go} email={email} onSignOut={onLogin || (() => supabase.auth.signOut())} /> }[r.page];
   };
-  return <div className="shell"><aside><Brand /><nav aria-label="Principal">{NAV.map(([k, l, I]) => <button key={k} aria-current={r.page === k ? 'page' : undefined} onClick={() => go(k)}><I size={21} /><span>{l}</span></button>)}</nav></aside>
+  return <div className="shell"><aside><Brand /><nav aria-label="Principal">{NAV.map(([k, l, I]) => <button key={k} aria-current={r.page === k ? 'page' : undefined} onClick={() => go(k)}><I size={21} /><span>{l}</span></button>)}</nav>{profile.full_name && <button className="who" onClick={() => go('ajustes')}><Avatar name={profile.full_name} photo={profile.photo} /><span><b>{profile.full_name}</b>{profile.crn && <small>CRN {profile.crn}</small>}</span></button>}</aside>
     <main>{isDemo && <p className="demo">Versão de teste: salva só neste aparelho</p>}<div key={r.page} className="view">{view()}</div></main>
     {pending && <Confirm title="Sair sem salvar?" text="O que você preencheu nesta tela ainda não foi salvo." action="Sair sem salvar" onClose={() => setPending(null)} onConfirm={async () => { guard.dirty = false; go(...pending); }} />}
     <div className="toast-area" role="status" aria-live="polite">{toast && <div className="toast">{toast}</div>}</div></div>;

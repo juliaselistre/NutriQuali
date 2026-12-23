@@ -8,7 +8,7 @@ O NutriQuali usa o mesmo projeto Supabase da **Pedra da Lua**. Todas as tabelas 
 
 ## 2. Tabelas
 
-Já foram criadas a partir de `supabase/schema.sql`. **Falta executar de novo** o bloco final (atendimento on-line: `meeting_url` e `measured_by`) antes de publicar. O arquivo pode ser executado de novo sem apagar dados.
+Já foram criadas a partir de `supabase/schema.sql`. **Falta executar de novo** o bloco final (atendimento on-line: `meeting_url`, `measured_by` e `photo`) antes de publicar. O arquivo pode ser executado de novo sem apagar dados.
 
 ## 3. Criar o acesso da nutricionista
 
