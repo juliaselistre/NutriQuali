@@ -1,5 +1,4 @@
--- NutriQuali: esquema do banco. Divide o projeto Supabase com a Pedra da Lua,
--- por isso tudo aqui leva o prefixo nutri_ e nada fora dele é alterado.
+-- NutriQuali: esquema do banco (projeto Supabase próprio, "NutriQuali Sistema").
 create table if not exists public.nutri_patients (
  id uuid primary key default gen_random_uuid(), owner_id uuid not null references auth.users(id) on delete cascade,
  full_name text not null, birth_date date, sex text, phone text, email text, goals text, allergies text, restrictions text, notes text,
@@ -59,15 +58,15 @@ alter table public.nutri_body_assessments enable row level security;
 alter table public.nutri_exams enable row level security;
 alter table public.nutri_meal_plans enable row level security;
 drop policy if exists patients_owner_only on public.nutri_patients;
-create policy patients_owner_only on public.nutri_patients for all to authenticated using(auth.uid()=owner_id) with check(auth.uid()=owner_id);
+create policy patients_owner_only on public.nutri_patients for all to authenticated using((select auth.uid())=owner_id) with check((select auth.uid())=owner_id);
 drop policy if exists consultations_owner_only on public.nutri_consultations;
-create policy consultations_owner_only on public.nutri_consultations for all to authenticated using(auth.uid()=owner_id) with check(auth.uid()=owner_id);
+create policy consultations_owner_only on public.nutri_consultations for all to authenticated using((select auth.uid())=owner_id) with check((select auth.uid())=owner_id);
 drop policy if exists body_assessments_owner_only on public.nutri_body_assessments;
-create policy body_assessments_owner_only on public.nutri_body_assessments for all to authenticated using(auth.uid()=owner_id) with check(auth.uid()=owner_id);
+create policy body_assessments_owner_only on public.nutri_body_assessments for all to authenticated using((select auth.uid())=owner_id) with check((select auth.uid())=owner_id);
 drop policy if exists exams_owner_only on public.nutri_exams;
-create policy exams_owner_only on public.nutri_exams for all to authenticated using(auth.uid()=owner_id) with check(auth.uid()=owner_id);
+create policy exams_owner_only on public.nutri_exams for all to authenticated using((select auth.uid())=owner_id) with check((select auth.uid())=owner_id);
 drop policy if exists meal_plans_owner_only on public.nutri_meal_plans;
-create policy meal_plans_owner_only on public.nutri_meal_plans for all to authenticated using(auth.uid()=owner_id) with check(auth.uid()=owner_id);
+create policy meal_plans_owner_only on public.nutri_meal_plans for all to authenticated using((select auth.uid())=owner_id) with check((select auth.uid())=owner_id);
 create index if not exists nutri_patients_owner_name_idx on public.nutri_patients(owner_id,full_name);
 create index if not exists nutri_consultations_patient_date_idx on public.nutri_consultations(patient_id,occurred_at desc);
 create index if not exists nutri_assessments_patient_date_idx on public.nutri_body_assessments(patient_id,measured_at desc);
