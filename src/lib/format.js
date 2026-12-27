@@ -23,4 +23,5 @@ export function ageFrom(birth, at = new Date()) {
 export const fold = s => (s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 export const initials = n => (n || '?').trim().split(/\s+/).filter((_, i, a) => i === 0 || i === a.length - 1).map(w => w[0]).join('').toUpperCase();
 export const SEX = { female: 'Feminino', male: 'Masculino', other: 'Outro' };
+export const crnText = p => p?.crn ? `CRN${p.crn_region ? `-${p.crn_region}` : ''} ${p.crn}` : '';
 export const byDate = key => (a, b) => String(a[key] || '').localeCompare(String(b[key] || ''));

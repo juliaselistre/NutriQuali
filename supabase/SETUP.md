@@ -4,17 +4,17 @@ Este guia conecta o frontend ao projeto Supabase. O projeto Supabase não pode s
 
 ## 1. Projeto
 
-O NutriQuali usa o mesmo projeto Supabase da **Pedra da Lua**. Todas as tabelas dele começam com `nutri_` e os arquivos ficam no bucket privado `nutri-exams`. Não altere as tabelas `pedra_lua_*`, `Clientes`, `Vendas` e `Produtos da Venda`: são do outro sistema.
+O NutriQuali tem projeto próprio no Supabase: **NutriQuali Sistema** (`jqwtqsorjabmrjlxrkoe`, São Paulo). Os arquivos ficam no bucket privado `nutri-exams`.
 
 ## 2. Tabelas
 
-Já foram criadas a partir de `supabase/schema.sql`. O arquivo pode ser executado de novo sem apagar dados.
+Já foram criadas a partir de `supabase/schema.sql`, com todas as colunas que as telas usam. O arquivo pode ser executado de novo sem apagar dados.
 
 ## 3. Criar o acesso da nutricionista
 
 1. Em **Authentication → Users → Add user**, crie o usuário com o e-mail da nutricionista e uma senha forte.
 2. Em **Authentication → Sign In / Providers**, desative **Allow new users to sign up**. Sem isso, qualquer pessoa poderia criar uma conta no sistema (ela não veria os seus dados, mas ocuparia o banco).
-3. Em **Authentication → URL Configuration**, acrescente o endereço do site em **Redirect URLs**. Não troque o **Site URL**, que é da Pedra da Lua. É o que faz funcionar o link de "Esqueci minha senha".
+3. Em **Authentication → URL Configuration**, coloque o endereço do site em **Site URL** e em **Redirect URLs**. É o que faz funcionar o link de "Esqueci minha senha".
 
 ## 4. Credenciais
 
@@ -32,7 +32,7 @@ Para rodar no computador, execute `npm install` e `npm run dev`.
 1. Abra o site publicado.
 2. Entre com o usuário criado em Authentication.
 3. Cadastre um paciente fictício (não use dados reais).
-4. Confira em **Table Editor → patients** se o registro foi criado.
+4. Confira em **Table Editor → nutri_patients** se o registro foi criado.
 5. Saia e entre novamente para confirmar que a sessão funciona.
 
 ## Limites importantes

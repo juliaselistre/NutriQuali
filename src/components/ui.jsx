@@ -2,6 +2,7 @@ import { cloneElement, useEffect, useId, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import { fmtDate, fmtShort, num, initials } from '../lib/format';
 import { Food, FOOD_NAMES } from './Foods';
+import { isPhoto } from '../lib/photo';
 import { macroShare } from '../lib/nutrition';
 
 export function Field({ label, hint, full, children }) {
@@ -67,8 +68,8 @@ export function Confirm({ title, text, action, onConfirm, onClose }) {
     <footer><span className="grow" /><button className="btn ghost" onClick={onClose}>Cancelar</button><button className="btn danger" disabled={busy} onClick={go}>{action}</button></footer></Modal>;
 }
 
-export const Empty = ({ title, text, children }) => <div className="empty"><Food name={FOOD_NAMES[title.length % FOOD_NAMES.length]} size={84} /><b>{title}</b>{text && <p>{text}</p>}{children}</div>;
-export const Avatar = ({ name }) => <span className="avatar" aria-hidden="true">{initials(name)}</span>;
+export const Empty = ({ title, text, children }) => <div className="empty"><Food name={FOOD_NAMES[title.length % FOOD_NAMES.length]} size={64} /><b>{title}</b>{text && <p>{text}</p>}{children}</div>;
+export const Avatar = ({ name, photo }) => isPhoto(photo) ? <img className="avatar" src={photo} alt="" /> : <span className="avatar" aria-hidden="true">{initials(name)}</span>;
 export const Tag = ({ tone = 'neutral', children }) => <span className={`tag ${tone}`}>{children}</span>;
 
 export const MACROS = [['p', 'Proteínas'], ['c', 'Carboidratos'], ['f', 'Gorduras']];

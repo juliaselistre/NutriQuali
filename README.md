@@ -39,7 +39,8 @@ npm run dev
 
 - `npm test`: testes dos cálculos
 - `npm run build`: versão real, com Supabase
-- `npm run build:demo`: página única com pacientes fictícios, sem banco
+- `npm run build:demo`: página única de teste, vazia, que guarda os dados só no navegador
+- `npm run build:amostra`: a mesma página com pacientes fictícios
 
 ## Segurança e LGPD
 

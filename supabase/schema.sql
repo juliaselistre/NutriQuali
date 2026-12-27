@@ -1,5 +1,4 @@
--- NutriQuali: esquema do banco. Divide o projeto Supabase com a Pedra da Lua,
--- por isso tudo aqui leva o prefixo nutri_ e nada fora dele é alterado.
+-- NutriQuali: esquema do banco (projeto Supabase próprio, "NutriQuali Sistema").
 create table if not exists public.nutri_patients (
  id uuid primary key default gen_random_uuid(), owner_id uuid not null references auth.users(id) on delete cascade,
  full_name text not null, birth_date date, sex text, phone text, email text, goals text, allergies text, restrictions text, notes text,
@@ -59,15 +58,15 @@ alter table public.nutri_body_assessments enable row level security;
 alter table public.nutri_exams enable row level security;
 alter table public.nutri_meal_plans enable row level security;
 drop policy if exists patients_owner_only on public.nutri_patients;
-create policy patients_owner_only on public.nutri_patients for all to authenticated using(auth.uid()=owner_id) with check(auth.uid()=owner_id);
+create policy patients_owner_only on public.nutri_patients for all to authenticated using((select auth.uid())=owner_id) with check((select auth.uid())=owner_id);
 drop policy if exists consultations_owner_only on public.nutri_consultations;
-create policy consultations_owner_only on public.nutri_consultations for all to authenticated using(auth.uid()=owner_id) with check(auth.uid()=owner_id);
+create policy consultations_owner_only on public.nutri_consultations for all to authenticated using((select auth.uid())=owner_id) with check((select auth.uid())=owner_id);
 drop policy if exists body_assessments_owner_only on public.nutri_body_assessments;
-create policy body_assessments_owner_only on public.nutri_body_assessments for all to authenticated using(auth.uid()=owner_id) with check(auth.uid()=owner_id);
+create policy body_assessments_owner_only on public.nutri_body_assessments for all to authenticated using((select auth.uid())=owner_id) with check((select auth.uid())=owner_id);
 drop policy if exists exams_owner_only on public.nutri_exams;
-create policy exams_owner_only on public.nutri_exams for all to authenticated using(auth.uid()=owner_id) with check(auth.uid()=owner_id);
+create policy exams_owner_only on public.nutri_exams for all to authenticated using((select auth.uid())=owner_id) with check((select auth.uid())=owner_id);
 drop policy if exists meal_plans_owner_only on public.nutri_meal_plans;
-create policy meal_plans_owner_only on public.nutri_meal_plans for all to authenticated using(auth.uid()=owner_id) with check(auth.uid()=owner_id);
+create policy meal_plans_owner_only on public.nutri_meal_plans for all to authenticated using((select auth.uid())=owner_id) with check((select auth.uid())=owner_id);
 create index if not exists nutri_patients_owner_name_idx on public.nutri_patients(owner_id,full_name);
 create index if not exists nutri_consultations_patient_date_idx on public.nutri_consultations(patient_id,occurred_at desc);
 create index if not exists nutri_assessments_patient_date_idx on public.nutri_body_assessments(patient_id,measured_at desc);
@@ -170,3 +169,39 @@ drop policy if exists nutri_exams_files_insert on storage.objects;
 create policy nutri_exams_files_insert on storage.objects for insert to authenticated with check (bucket_id = 'nutri-exams' and (storage.foldername(name))[1] = (select auth.uid())::text);
 drop policy if exists nutri_exams_files_delete on storage.objects;
 create policy nutri_exams_files_delete on storage.objects for delete to authenticated using (bucket_id = 'nutri-exams' and (storage.foldername(name))[1] = (select auth.uid())::text);
+
+-- Atendimento on-line: link da videochamada e origem das medidas.
+alter table public.nutri_consultations add column if not exists meeting_url text;
+alter table public.nutri_professional_profiles add column if not exists meeting_url text;
+alter table public.nutri_body_assessments add column if not exists measured_by text;
+alter table public.nutri_professional_profiles add column if not exists photo text;
+
+-- Termo de consentimento, cardápios por dia, financeiro e modelos.
+alter table public.nutri_patients add column if not exists consent_how text;
+alter table public.nutri_patients add column if not exists consent_by text;
+alter table public.nutri_professional_profiles add column if not exists crn_region text;
+alter table public.nutri_professional_profiles add column if not exists pix_key text;
+alter table public.nutri_professional_profiles add column if not exists session_price numeric(10,2);
+alter table public.nutri_meal_plans add column if not exists menus jsonb;
+create table if not exists public.nutri_payments (
+ id uuid primary key default gen_random_uuid(), owner_id uuid not null references auth.users(id) on delete cascade,
+ patient_id uuid not null references public.nutri_patients(id) on delete cascade, description text not null, amount numeric(10,2) not null check (amount > 0),
+ due_date date not null, paid_at date, method text, sessions integer, issued_at date not null default current_date, created_at timestamptz not null default now()
+);
+create table if not exists public.nutri_library (
+ id uuid primary key default gen_random_uuid(), owner_id uuid not null references auth.users(id) on delete cascade,
+ kind text not null check (kind in ('plan','meal','guidance','recipe')), title text not null, data jsonb not null default '{}'::jsonb, created_at timestamptz not null default now()
+);
+create index if not exists nutri_payments_patient_idx on public.nutri_payments(patient_id, due_date);
+create index if not exists nutri_payments_owner_idx on public.nutri_payments(owner_id, due_date);
+create index if not exists nutri_library_owner_idx on public.nutri_library(owner_id, kind);
+drop trigger if exists payments_patient_owner on public.nutri_payments;
+create trigger payments_patient_owner before insert or update on public.nutri_payments for each row execute function public.nutri_check_patient_owner();
+alter table public.nutri_payments enable row level security;
+alter table public.nutri_library enable row level security;
+drop policy if exists payments_owner_only on public.nutri_payments;
+create policy payments_owner_only on public.nutri_payments for all to authenticated using((select auth.uid())=owner_id) with check((select auth.uid())=owner_id);
+drop policy if exists library_owner_only on public.nutri_library;
+create policy library_owner_only on public.nutri_library for all to authenticated using((select auth.uid())=owner_id) with check((select auth.uid())=owner_id);
+grant select, insert, update, delete on public.nutri_payments, public.nutri_library to authenticated;
+revoke all on public.nutri_payments, public.nutri_library from anon;
