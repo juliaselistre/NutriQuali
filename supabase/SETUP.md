@@ -12,7 +12,7 @@ Já foram criadas a partir de `supabase/schema.sql`, com todas as colunas que as
 
 ## 3. Criar o acesso da nutricionista
 
-1. Em **Authentication → Users → Add user**, crie o usuário com o e-mail da nutricionista e uma senha forte.
+1. Na tela de entrar do sistema, toque em **Criar conta**. O limite é de 2 contas (`limite_contas.sql`); depois disso o botão some. O cadastro passa pela função `functions/criar-conta`.
 2. Em **Authentication → Sign In / Providers**, desative **Allow new users to sign up**. Sem isso, qualquer pessoa poderia criar uma conta no sistema (ela não veria os seus dados, mas ocuparia o banco).
 3. Em **Authentication → URL Configuration**, coloque o endereço do site em **Site URL** e em **Redirect URLs**. É o que faz funcionar o link de "Esqueci minha senha".
 

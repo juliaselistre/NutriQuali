@@ -52,24 +52,37 @@ function Shell({ email, onLogin }) {
 }
 
 function Auth({ recovery, onDone }) {
-  const [mode, setMode] = useState(recovery ? 'new' : 'login'), [email, setEmail] = useState(''), [pw, setPw] = useState(''), [busy, setBusy] = useState(false), [msg, setMsg] = useState('');
+  const [mode, setMode] = useState(recovery ? 'new' : 'login'), [email, setEmail] = useState(''), [pw, setPw] = useState(''), [pw2, setPw2] = useState(''), [open, setOpen] = useState(false), [busy, setBusy] = useState(false), [msg, setMsg] = useState('');
+  useEffect(() => { if (isDemo || recovery) return; supabase.functions.invoke('criar-conta', { body: { action: 'status' } }).then(({ data }) => setOpen(Boolean(data?.open))).catch(() => {}); }, [recovery]);
+  const swap = m => { setMode(m); setMsg(''); setPw(''); setPw2(''); };
+  async function create() {
+    if (pw.length < 10) return setMsg('Use pelo menos 10 caracteres.');
+    if (pw !== pw2) return setMsg('As duas senhas estão diferentes.');
+    const { data, error } = await supabase.functions.invoke('criar-conta', { body: { email, password: pw } });
+    if (error || data?.error) return setMsg({ closed: 'O limite de contas já foi atingido.', email: 'Confira o e-mail.', password: 'Escolha uma senha mais forte, de 10 a 72 caracteres.', exists: 'Já existe uma conta com este e-mail. Volte e toque em Entrar.' }[data?.error] || 'Não foi possível criar a conta agora. Tente de novo em instantes.');
+    const r = await supabase.auth.signInWithPassword({ email: email.trim().toLowerCase(), password: pw });
+    if (r.error) { swap('login'); setMsg('Conta criada. Entre com seu e-mail e senha.'); }
+  }
   async function submit(e) {
     e.preventDefault();
     if (isDemo) { if (mode === 'login') onDone(); else setMsg('Na versão real, o link chega por e-mail.'); return; }
     setBusy(true); setMsg('');
     try {
       if (mode === 'login') { const { error } = await supabase.auth.signInWithPassword({ email, password: pw }); if (error) setMsg(error.status === 400 ? 'E-mail ou senha não conferem.' : 'Não foi possível entrar agora. Tente de novo em instantes.'); }
+      else if (mode === 'create') await create();
       else if (mode === 'forgot') { const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname }); setMsg(error ? 'Não foi possível enviar agora. Tente de novo em alguns minutos.' : 'Se houver uma conta com este e-mail, o link chega em instantes.'); }
       else if (pw.length < 10) setMsg('Use pelo menos 10 caracteres.');
       else { const { error } = await supabase.auth.updateUser({ password: pw }); if (error) setMsg('Não foi possível trocar a senha. Peça um link novo.'); else onDone(); }
     } catch (err) { console.error(err); setMsg('Sem conexão com o servidor. Confira a internet.'); }
     setBusy(false);
   }
-  return <div className="auth"><div className="auth-art"><Pattern /><Brand /><h1>Seus pacientes em um só lugar.</h1></div><form onSubmit={submit} noValidate={isDemo}><h2>{{ login: 'Entrar', forgot: 'Recuperar acesso', new: 'Criar nova senha' }[mode]}</h2>
+  return <div className="auth"><div className="auth-art"><Pattern /><Brand /><h1>Seus pacientes em um só lugar.</h1></div><form onSubmit={submit} noValidate={isDemo}><h2>{{ login: 'Entrar', create: 'Criar conta', forgot: 'Recuperar acesso', new: 'Criar nova senha' }[mode]}</h2>
     {mode !== 'new' && <Field label="E-mail"><input type="email" required autoComplete="username" value={email} onChange={e => setEmail(e.target.value)} /></Field>}
-    {mode !== 'forgot' && <Field label={mode === 'new' ? 'Nova senha' : 'Senha'}><input type="password" required autoComplete={mode === 'new' ? 'new-password' : 'current-password'} value={pw} onChange={e => setPw(e.target.value)} /></Field>}
-    {isDemo && mode === 'login' && <p className="hint">Na versão de teste, é só tocar em Entrar.</p>}{msg && <p className="alert" role="alert">{msg}</p>}<button className="btn wide-btn" disabled={busy}>{busy ? 'Aguarde…' : { login: 'Entrar', forgot: 'Enviar link', new: 'Salvar senha' }[mode]}</button>
-    {mode !== 'new' && <button type="button" className="inline" onClick={() => { setMode(mode === 'login' ? 'forgot' : 'login'); setMsg(''); }}>{mode === 'login' ? 'Esqueci minha senha' : 'Voltar para o login'}</button>}</form></div>;
+    {mode !== 'forgot' && <Field label={mode === 'new' ? 'Nova senha' : 'Senha'}><input type="password" required autoComplete={mode === 'login' ? 'current-password' : 'new-password'} value={pw} onChange={e => setPw(e.target.value)} /></Field>}
+    {mode === 'create' && <><Field label="Repita a senha"><input type="password" required autoComplete="new-password" value={pw2} onChange={e => setPw2(e.target.value)} /></Field><p className="hint">Use pelo menos 10 caracteres.</p></>}
+    {isDemo && mode === 'login' && <p className="hint">Na versão de teste, é só tocar em Entrar.</p>}{msg && <p className="alert" role="alert">{msg}</p>}<button className="btn wide-btn" disabled={busy}>{busy ? 'Aguarde…' : { login: 'Entrar', create: 'Criar conta', forgot: 'Enviar link', new: 'Salvar senha' }[mode]}</button>
+    {mode === 'login' && open && <button type="button" className="btn ghost wide-btn" onClick={() => swap('create')}>Criar conta</button>}
+    {mode !== 'new' && <button type="button" className="inline" onClick={() => swap(mode === 'login' ? 'forgot' : 'login')}>{mode === 'login' ? 'Esqueci minha senha' : 'Voltar para o login'}</button>}</form></div>;
 }
 
 export default function App() {
