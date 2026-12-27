@@ -23,7 +23,7 @@ export function equivalentGrams(item, per, base = 'kcal') {
   const goal = itemTotals(item)[base], unit = Math.max(0, per?.[base] || 0);
   return goal > 0 && unit > 0 ? round(goal / unit * 100) : null;
 }
-// A troca guarda a proporção: se a Aline muda o alimento principal, a quantidade acompanha.
+// A troca guarda a proporção: se a nutricionista muda o alimento principal, a quantidade acompanha.
 export const swapGrams = (item, s) => item.grams > 0 ? round(s.ratio * item.grams) : 0;
 export const swapTotals = (item, s) => itemTotals({ grams: swapGrams(item, s), per100: s.per100 });
 
